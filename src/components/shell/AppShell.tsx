@@ -75,7 +75,9 @@ function Brand() {
   );
 }
 
-function SidebarContent({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+type Theme = "light" | "dark";
+
+function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathname: string; onNavigate?: () => void; theme: Theme; onToggleTheme: () => void }) {
   const { data, currentUserId, setCurrentUserId, resetDemo } = useCRM();
   const [confirmReset, setConfirmReset] = useState(false);
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
@@ -138,6 +140,10 @@ function SidebarContent({ pathname, onNavigate }: { pathname: string; onNavigate
           <Icon name="reset" className="h-3.5 w-3.5" />
           Reset demo data
         </Button>
+        <Button size="sm" variant="ghost" className="w-full justify-start" onClick={onToggleTheme} aria-pressed={theme === "dark"}>
+          <Icon name={theme === "dark" ? "sun" : "moon"} className="h-3.5 w-3.5" />
+          {theme === "dark" ? "Use light mode" : "Use dark mode"}
+        </Button>
         <p className="text-xs leading-snug text-ink-400">
           {AGENCY_NAME} is a demo workspace. Everything is saved in this browser only.
         </p>
@@ -161,12 +167,29 @@ function SidebarContent({ pathname, onNavigate }: { pathname: string; onNavigate
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [theme, setTheme] = useState<Theme>("light");
   const closeRef = useRef<HTMLButtonElement>(null);
 
   // Close the mobile menu whenever the page changes.
   useEffect(() => {
     setDrawerOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("northlight-crm:theme") as Theme | null;
+    const initial = saved === "dark" || saved === "light" ? saved : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    setTheme(initial);
+    document.documentElement.classList.toggle("dark", initial === "dark");
+  }, []);
+
+  const toggleTheme = () => {
+    setTheme((current) => {
+      const next = current === "dark" ? "light" : "dark";
+      window.localStorage.setItem("northlight-crm:theme", next);
+      document.documentElement.classList.toggle("dark", next === "dark");
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -186,7 +209,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen lg:pl-64">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-line bg-white lg:block">
-        <SidebarContent pathname={pathname} />
+        <SidebarContent pathname={pathname} theme={theme} onToggleTheme={toggleTheme} />
       </aside>
 
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-white px-4 py-2.5 lg:hidden">
@@ -219,7 +242,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               <Icon name="close" className="h-4 w-4" />
             </button>
-            <SidebarContent pathname={pathname} onNavigate={() => setDrawerOpen(false)} />
+            <SidebarContent pathname={pathname} onNavigate={() => setDrawerOpen(false)} theme={theme} onToggleTheme={toggleTheme} />
           </div>
         </div>
       )}

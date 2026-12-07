@@ -33,3 +33,27 @@
     }
   }
 }
+
+/* The CRM uses a small semantic palette. These overrides keep the existing
+   utility classes readable when the user switches the shared shell to dark. */
+@layer base {
+  .dark {
+    color-scheme: dark;
+  }
+  .dark body {
+    background-color: #0d1520;
+    color: #e7edf5;
+  }
+  .dark .bg-white { background-color: #162231 !important; }
+  .dark .bg-canvas, .dark .bg-ink-50 { background-color: #111c29 !important; }
+  .dark .bg-ink-50\/50, .dark .bg-ink-50\/60 { background-color: #172536 !important; }
+  .dark .border-line, .dark .divide-line { border-color: #2b3b4e !important; }
+  .dark .text-ink { color: #e7edf5 !important; }
+  .dark .text-ink-600 { color: #c0ccda !important; }
+  .dark .text-ink-500 { color: #9cacbf !important; }
+  .dark .text-ink-400 { color: #8293a8 !important; }
+  .dark input, .dark select, .dark textarea { background-color: #162231; color: #e7edf5; border-color: #3a4b60; }
+  .dark option { background-color: #162231; color: #e7edf5; }
+  .dark table thead { background-color: #172536 !important; }
+  .dark .shadow-xl, .dark .shadow-card { box-shadow: 0 12px 32px rgba(0, 0, 0, .35); }
+}
