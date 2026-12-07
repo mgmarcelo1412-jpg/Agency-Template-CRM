@@ -68,7 +68,18 @@ function Brand() {
         <span className="brand-bar brand-bar-3" />
       </span>
       <span className="brand-text">
-        <span className="brand-name">Northlight</span>
+        <span
+          className="brand-name"
+          onPointerMove={(event) => {
+            const bounds = event.currentTarget.getBoundingClientRect();
+            const x = ((event.clientX - bounds.left) / bounds.width) * 100;
+            const y = ((event.clientY - bounds.top) / bounds.height) * 100;
+            event.currentTarget.style.setProperty("--mx", `${x}%`);
+            event.currentTarget.style.setProperty("--my", `${y}%`);
+          }}
+        >
+          Northlight
+        </span>
         <span className="brand-tagline">
           <span>Agency CRM</span>
           <svg className="brand-rocket" aria-hidden="true" viewBox="0 0 32 24" xmlns="http://www.w3.org/2000/svg">
