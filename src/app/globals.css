@@ -36,6 +36,15 @@
 }
 
 @layer components {
+  .chart-reveal {
+    animation: chart-reveal 500ms ease-out both;
+    transform-origin: center bottom;
+  }
+  .opacity-35 { opacity: 0.35; }
+  @keyframes chart-reveal {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
   .brand-icon {
     display: inline-flex;
     height: 26px;
@@ -107,6 +116,7 @@
   .dark .brand-name { background-image: linear-gradient(90deg, #c4b5fd 0%, #8b7cf6 45%, #6ee7b7 100%); }
   .dark .brand-tagline { color: #a3a3a3; }
   @media (prefers-reduced-motion: reduce) {
+    .chart-reveal { animation: none !important; }
     .brand-logo *,
     .brand-logo *::before,
     .brand-logo *::after {

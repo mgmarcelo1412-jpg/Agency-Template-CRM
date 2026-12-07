@@ -20,12 +20,16 @@ export function BarChart({
   height = 240,
   formatValue = moneyCompact,
   ariaLabel,
+  onSelect,
+  selectedLabel,
 }: {
   data: BarDatum[];
   series: BarSeries[];
   height?: number;
   formatValue?: (n: number) => string;
   ariaLabel: string;
+  onSelect?: (label: string) => void;
+  selectedLabel?: string | null;
 }) {
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const padL = 46;
@@ -45,7 +49,7 @@ export function BarChart({
   return (
     <div ref={ref} className="w-full">
       {width > 0 && (
-        <svg width={width} height={height} role="img" aria-label={ariaLabel}>
+        <svg className="chart-reveal" width={width} height={height} role="img" aria-label={ariaLabel}>
           {ticks.map((t) => (
             <g key={t}>
               <line x1={padL} x2={width - padR} y1={y(t)} y2={y(t)} stroke={COLORS.grid} strokeWidth={1} />
@@ -57,7 +61,17 @@ export function BarChart({
           {data.map((d, i) => {
             const groupX = padL + i * groupW + (groupW - (barW * series.length + gap * (series.length - 1))) / 2;
             return (
-              <g key={d.label}>
+              <g
+                key={d.label}
+                className={selectedLabel && selectedLabel !== d.label ? "opacity-35" : undefined}
+                onClick={() => onSelect?.(d.label)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") onSelect?.(d.label);
+                }}
+                role={onSelect ? "button" : undefined}
+                tabIndex={onSelect ? 0 : undefined}
+                style={{ cursor: onSelect ? "pointer" : undefined }}
+              >
                 {d.values.map((v, s) => {
                   const top = y(Math.max(v, 0));
                   const bottom = y(Math.min(v, 0));

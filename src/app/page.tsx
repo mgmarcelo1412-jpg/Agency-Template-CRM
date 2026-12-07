@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BarChart } from "@/components/charts/BarChart";
 import { AreaChart } from "@/components/charts/AreaChart";
 import { Donut } from "@/components/charts/Donut";
@@ -65,8 +65,47 @@ function greeting(): string {
   return "Good evening";
 }
 
+function CountUp({ value, format }: { value: number; format: (value: number) => string }) {
+  const [current, setCurrent] = useState(0);
+
+  useEffect(() => {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion || value === 0) {
+      setCurrent(value);
+      return;
+    }
+    let frame = 0;
+    const started = performance.now();
+    const duration = 720;
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - started) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setCurrent(value * eased);
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+
+  return <>{format(current)}</>;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function matchesDashboardFilter(item: Record<string, unknown>, label: string): boolean {
+  const month = MONTHS.indexOf(label);
+  const dates = [item.at, item.createdAt, item.dueDate].filter((value): value is string => typeof value === "string");
+  if (month >= 0 && dates.some((date) => new Date(date).getMonth() === month)) return true;
+  return JSON.stringify(item).toLowerCase().includes(label.toLowerCase());
+}
+
+function filterDashboardItems<T extends Record<string, unknown>>(items: T[], label: string | null): T[] {
+  return label ? items.filter((item) => matchesDashboardFilter(item, label)) : items;
+}
+
 function Dashboard() {
   const { data, today, currentUser } = useCRM();
+  const [activeFilter, setActiveFilter] = useState<string | null>(null);
   const m = useMemo(() => dashboardMetrics(data, today, 90), [data, today]);
   const months = useMemo(() => monthlyFinance(data, today, 6), [data, today]);
   const stages = useMemo(() => pipelineByStage(data.opportunities), [data.opportunities]);
@@ -75,6 +114,9 @@ function Dashboard() {
     const g = groupTasks(data.tasks, today);
     return [...g.overdue, ...g.today, ...g.upcoming].slice(0, 6);
   }, [data.tasks, today]);
+  const filteredUpcoming = useMemo(() => filterDashboardItems(upcoming, activeFilter), [upcoming, activeFilter]);
+  const filteredActivities = useMemo(() => filterDashboardItems(data.activities, activeFilter), [data.activities, activeFilter]);
+  const selectFilter = (label: string) => setActiveFilter((current) => (current === label ? null : label));
 
   return (
     <>
@@ -85,28 +127,28 @@ function Dashboard() {
 
       <div className="space-y-3">
         <Strip title="Marketing" href="/marketing" tone="mkt" columns="three">
-          <Stat label="Campaign spend" value={money(m.campaignSpend)} sub={`Last 90 days · ${m.activeCampaigns} active campaigns`} />
-          <Stat label="Leads" value={num(m.leads)} sub={`Last 90 days · ${m.convertedLeads} converted`} />
-          <Stat label="Conversion rate" value={pct(m.conversionRate)} sub={`${m.convertedLeads} of ${m.leads} leads`} />
+          <Stat label="Campaign spend" value={<CountUp value={m.campaignSpend} format={money} />} sub={`Last 90 days · ${m.activeCampaigns} active campaigns`} />
+          <Stat label="Leads" value={<CountUp value={m.leads} format={(value) => num(Math.round(value))} />} sub={`Last 90 days · ${m.convertedLeads} converted`} />
+          <Stat label="Conversion rate" value={<CountUp value={m.conversionRate} format={pct} />} sub={`${m.convertedLeads} of ${m.leads} leads`} />
         </Strip>
 
         <Strip title="Sales" href="/sales" tone="sales" columns="three">
-          <Stat label="Pipeline value" value={money(m.pipelineValue)} sub={`${m.openDeals} open deals · ${money(m.weightedPipeline)} weighted`} />
-          <Stat label="Won deals" value={num(m.wonCount)} sub={`${money(m.wonValue)} won in the last 90 days`} />
-          <Stat label="Win rate" value={pct(m.winRate, 0)} sub="Won vs lost, last 90 days" />
+          <Stat label="Pipeline value" value={<CountUp value={m.pipelineValue} format={money} />} sub={`${m.openDeals} open deals · ${money(m.weightedPipeline)} weighted`} />
+          <Stat label="Won deals" value={<CountUp value={m.wonCount} format={(value) => num(Math.round(value))} />} sub={`${money(m.wonValue)} won in the last 90 days`} />
+          <Stat label="Win rate" value={<CountUp value={m.winRate} format={(value) => pct(value, 0)} />} sub="Won vs lost, last 90 days" />
         </Strip>
 
         <Strip title="Finance" href="/finance" tone="fin" columns="four">
-          <Stat label="Revenue" value={money(m.revenue)} sub="Paid invoices, last 90 days" />
+          <Stat label="Revenue" value={<CountUp value={m.revenue} format={money} />} sub="Paid invoices, last 90 days" />
           <Stat
             label="Outstanding invoices"
-            value={money(m.outstanding)}
+            value={<CountUp value={m.outstanding} format={money} />}
             sub={`${m.outstandingCount} unpaid · ${m.overdueCount} overdue (${money(m.overdue)})`}
           />
-          <Stat label="Expenses" value={money(m.expenses)} sub="Last 90 days" />
+          <Stat label="Expenses" value={<CountUp value={m.expenses} format={money} />} sub="Last 90 days" />
           <Stat
             label="Cash flow"
-            value={`${m.netCash < 0 ? "−" : ""}${money(Math.abs(m.netCash))}`}
+            value={<><span>{m.netCash < 0 ? "−" : ""}</span><CountUp value={Math.abs(m.netCash)} format={money} /></>}
             valueClassName={m.netCash < 0 ? "text-red-700" : undefined}
             sub="Revenue minus expenses, last 90 days"
           />
@@ -122,6 +164,8 @@ function Dashboard() {
               { name: "Revenue", color: COLORS.finance },
               { name: "Expenses", color: COLORS.expense },
             ]}
+            onSelect={selectFilter}
+            selectedLabel={activeFilter}
           />
         </Card>
         <Card title="Sales pipeline" description="Deal value by stage">
@@ -133,21 +177,49 @@ function Dashboard() {
               display: moneyCompact(s.value),
               hint: `${s.count} ${s.count === 1 ? "deal" : "deals"}`,
             }))}
+            onSelect={selectFilter}
+            selectedLabel={activeFilter}
           />
         </Card>
       </div>
 
       <div className="mt-3 grid gap-3 lg:grid-cols-3">
         <Card title="Cash flow" description="Running total of revenue minus expenses over six months" className="lg:col-span-2">
-          <AreaChart ariaLabel="Cumulative net cash flow over the last six months" data={months.map((p) => ({ label: p.label, value: p.cumulative }))} />
+          <AreaChart ariaLabel="Cumulative net cash flow over the last six months" data={months.map((p) => ({ label: p.label, value: p.cumulative }))} onSelect={selectFilter} selectedLabel={activeFilter} />
         </Card>
         <Card title="Lead outcomes" description="Leads created in the last 90 days">
           <Donut
             centerLabel="leads"
             slices={LEAD_STATUSES.map((s) => ({ label: s, value: outcomes[s], color: COLORS.leadStatus[s] }))}
+            onSelect={selectFilter}
+            selectedLabel={activeFilter}
           />
         </Card>
       </div>
+
+      {activeFilter && (
+        <Card
+          title={`Filtered results · ${activeFilter}`}
+          description="Click the same chart segment again or clear the filter to restore all records."
+          action={
+            <button type="button" className="text-xs font-medium text-ink-500 hover:text-ink" onClick={() => setActiveFilter(null)}>
+              Clear filter
+            </button>
+          }
+          className="mt-3"
+        >
+          <div className="grid gap-5 lg:grid-cols-2">
+            <div>
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-500">Upcoming tasks</h3>
+              <TaskList tasks={filteredUpcoming} emptyTitle="No matching tasks" emptyText="Try another chart segment." />
+            </div>
+            <div>
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-500">Recent activity</h3>
+              <ActivityList activities={filteredActivities} limit={8} emptyText="No matching activity" />
+            </div>
+          </div>
+        </Card>
+      )}
 
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
         <Card
@@ -159,10 +231,10 @@ function Dashboard() {
           }
           bodyClassName="py-1 sm:py-1"
         >
-          <TaskList tasks={upcoming} emptyTitle="You're all caught up" emptyText="New tasks will show up here." />
+          <TaskList tasks={filteredUpcoming} emptyTitle="You're all caught up" emptyText="No tasks match this chart filter." />
         </Card>
         <Card title="Recent activity">
-          <ActivityList activities={data.activities} limit={8} />
+          <ActivityList activities={filteredActivities} limit={8} emptyText="No activity matches this chart filter" />
         </Card>
       </div>
     </>

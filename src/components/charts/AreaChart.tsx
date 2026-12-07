@@ -16,12 +16,16 @@ export function AreaChart({
   height = 220,
   formatValue = moneyCompact,
   ariaLabel,
+  onSelect,
+  selectedLabel,
 }: {
   data: AreaDatum[];
   color?: string;
   height?: number;
   formatValue?: (n: number) => string;
   ariaLabel: string;
+  onSelect?: (label: string) => void;
+  selectedLabel?: string | null;
 }) {
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const padL = 46;
@@ -45,7 +49,7 @@ export function AreaChart({
   return (
     <div ref={ref} className="w-full">
       {width > 0 && (
-        <svg width={width} height={height} role="img" aria-label={ariaLabel}>
+        <svg className="chart-reveal" width={width} height={height} role="img" aria-label={ariaLabel}>
           {ticks.map((t) => (
             <g key={t}>
               <line x1={padL} x2={width - padR} y1={y(t)} y2={y(t)} stroke={COLORS.grid} strokeWidth={1} />
@@ -57,7 +61,17 @@ export function AreaChart({
           {area && <path d={area} fill={color} fillOpacity={0.12} />}
           {line && <path d={line} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" />}
           {data.map((d, i) => (
-            <g key={d.label}>
+            <g
+              key={d.label}
+              className={selectedLabel && selectedLabel !== d.label ? "opacity-35" : undefined}
+              onClick={() => onSelect?.(d.label)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") onSelect?.(d.label);
+              }}
+              role={onSelect ? "button" : undefined}
+              tabIndex={onSelect ? 0 : undefined}
+              style={{ cursor: onSelect ? "pointer" : undefined }}
+            >
               <circle cx={x(i)} cy={y(d.value)} r={3.5} fill="#fff" stroke={color} strokeWidth={2}>
                 <title>{`${d.label}: ${formatValue(d.value)}`}</title>
               </circle>

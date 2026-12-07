@@ -13,12 +13,16 @@ export function Donut({
   centerLabel,
   format = num,
   emptyText = "No data yet",
+  onSelect,
+  selectedLabel,
 }: {
   slices: DonutSlice[];
   centerValue?: string;
   centerLabel?: string;
   format?: (n: number) => string;
   emptyText?: string;
+  onSelect?: (label: string) => void;
+  selectedLabel?: string | null;
 }) {
   const visible = slices.filter((s) => s.value > 0);
   const total = visible.reduce((sum, s) => sum + s.value, 0);
@@ -35,7 +39,7 @@ export function Donut({
   return (
     <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
       <div className="relative shrink-0" style={{ width: size, height: size }}>
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+        <svg className="chart-reveal" width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
           <g transform={`rotate(-90 ${size / 2} ${size / 2})`}>
             {visible.map((s) => {
               const len = (s.value / total) * c;
@@ -50,6 +54,14 @@ export function Donut({
                   strokeWidth={stroke}
                   strokeDasharray={`${len} ${c - len}`}
                   strokeDashoffset={-offset}
+                  className={selectedLabel && selectedLabel !== s.label ? "opacity-35" : undefined}
+                  onClick={() => onSelect?.(s.label)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") onSelect?.(s.label);
+                  }}
+                  role={onSelect ? "button" : undefined}
+                  tabIndex={onSelect ? 0 : undefined}
+                  style={{ cursor: onSelect ? "pointer" : undefined }}
                 />
               );
               offset += len;
@@ -65,10 +77,14 @@ export function Donut({
       <ul className="w-full min-w-0 flex-1 space-y-1.5 text-sm">
         {visible.map((s) => (
           <li key={s.label} className="flex items-center justify-between gap-3">
-            <span className="inline-flex min-w-0 items-center gap-2 text-ink-700">
+            <button
+              type="button"
+              className="inline-flex min-w-0 items-center gap-2 text-ink-700 hover:text-ink focus-visible:outline-2"
+              onClick={() => onSelect?.(s.label)}
+            >
               <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: s.color }} aria-hidden="true" />
               <span className="truncate">{s.label}</span>
-            </span>
+            </button>
             <span className="shrink-0 tabular-nums text-ink-600">
               {format(s.value)} <span className="text-ink-400">({pct(s.value / total, 0)})</span>
             </span>
