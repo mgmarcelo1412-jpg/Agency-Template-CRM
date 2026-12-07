@@ -105,7 +105,7 @@ function CampaignDetail() {
           <Stat label="Cost per lead" value={stats.leads ? money(stats.costPerLead) : "—"} />
           <Stat label="Conversion rate" value={stats.leads ? pct(stats.conversionRate) : "—"} sub={`${stats.converted} converted`} />
           <Stat label="Revenue from won deals" value={money(stats.revenue)} />
-          <Stat label="Return on spend" value={campaign.spend > 0 ? `${stats.roas.toFixed(1)}x` : "—"} sub="Won deal value per $1 spent" />
+          <Stat label="Return on spend" value={campaign.spend > 0 ? `${stats.roas.toFixed(1)}x` : "—"} sub="Won deal value per AED 1 spent" />
           <Stat label="Expenses logged" value={money(expenseTotal)} sub={`${expenses.length} entries`} />
         </div>
       </Card>

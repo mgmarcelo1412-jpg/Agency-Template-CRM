@@ -143,8 +143,8 @@ export function CampaignForm({
         <SelectField label="Owner" {...bind("ownerId")}>
           <OwnerOptions />
         </SelectField>
-        <TextField label="Budget (USD)" type="number" min="0" step="1" inputMode="numeric" required error={errors.budget} {...bind("budget")} />
-        <TextField label="Spend so far (USD)" type="number" min="0" step="1" inputMode="numeric" error={errors.spend} {...bind("spend")} />
+        <TextField label="Budget (AED)" type="number" min="0" step="1" inputMode="numeric" required error={errors.budget} {...bind("budget")} />
+        <TextField label="Spend so far (AED)" type="number" min="0" step="1" inputMode="numeric" error={errors.spend} {...bind("spend")} />
         <TextField label="Start date" type="date" required error={errors.startDate} {...bind("startDate")} />
         <TextField label="End date" type="date" required error={errors.endDate} {...bind("endDate")} />
         <TextField label="Impressions" type="number" min="0" step="1" inputMode="numeric" error={errors.impressions} {...bind("impressions")} />
@@ -242,7 +242,7 @@ export function LeadForm({
         <SelectField label="Campaign" hint="The lead is linked to that campaign's client automatically." {...bind("campaignId")}>
           <CampaignOptions noneLabel="No campaign" />
         </SelectField>
-        <TextField label="Estimated value (USD)" type="number" min="0" step="1" inputMode="numeric" error={errors.estimatedValue} {...bind("estimatedValue")} />
+        <TextField label="Estimated value (AED)" type="number" min="0" step="1" inputMode="numeric" error={errors.estimatedValue} {...bind("estimatedValue")} />
         <TextField label="Date added" type="date" error={errors.createdAt} {...bind("createdAt")} />
         {!initial && <TextAreaField label="First note" className="sm:col-span-2" placeholder="Optional. How did they get in touch?" {...bind("note")} />}
       </div>
@@ -372,7 +372,7 @@ export function OpportunityForm({
             <option key={s}>{s}</option>
           ))}
         </SelectField>
-        <TextField label="Value (USD)" type="number" min="0" step="1" inputMode="numeric" required error={errors.value} {...bind("value")} />
+        <TextField label="Value (AED)" type="number" min="0" step="1" inputMode="numeric" required error={errors.value} {...bind("value")} />
         <TextField label="Expected close date" type="date" required error={errors.expectedClose} {...bind("expectedClose")} />
         <SelectField label="Owner" {...bind("ownerId")}>
           <OwnerOptions />
@@ -465,7 +465,7 @@ export function InvoiceForm({
           ))}
         </SelectField>
         <TextField label="Description" required className="sm:col-span-2" error={errors.description} {...bind("description")} />
-        <TextField label="Amount (USD)" type="number" min="0" step="1" inputMode="numeric" required error={errors.amount} {...bind("amount")} />
+        <TextField label="Amount (AED)" type="number" min="0" step="1" inputMode="numeric" required error={errors.amount} {...bind("amount")} />
         <SelectField label="Status" {...bind("status")}>
           {(["Draft", "Sent", "Paid"] as InvoiceStatus[]).map((s) => (
             <option key={s}>{s}</option>
@@ -536,7 +536,7 @@ export function ExpenseForm({
             <option key={c}>{c}</option>
           ))}
         </SelectField>
-        <TextField label="Amount (USD)" type="number" min="0" step="1" inputMode="numeric" required error={errors.amount} {...bind("amount")} />
+        <TextField label="Amount (AED)" type="number" min="0" step="1" inputMode="numeric" required error={errors.amount} {...bind("amount")} />
         <TextField label="Date" type="date" required error={errors.date} {...bind("date")} />
         <TextField label="Vendor" {...bind("vendor")} />
         <SelectField label="Campaign" hint="Link spend to the campaign it paid for." {...bind("campaignId")}>
@@ -703,7 +703,7 @@ export function ClientForm({
         <SelectField label="Account owner" {...bind("ownerId")}>
           <OwnerOptions />
         </SelectField>
-        <TextField label="Monthly retainer (USD)" type="number" min="0" step="1" inputMode="numeric" hint="Use 0 for project-based clients." error={errors.retainer} {...bind("retainer")} />
+        <TextField label="Monthly retainer (AED)" type="number" min="0" step="1" inputMode="numeric" hint="Use 0 for project-based clients." error={errors.retainer} {...bind("retainer")} />
         <TextAreaField label="About this client" className="sm:col-span-2" {...bind("description")} />
       </div>
       <FormActions onCancel={onCancel} submitLabel={initial ? "Save changes" : "Add client"} />
@@ -866,7 +866,7 @@ export function ProjectForm({
             <option key={s}>{s}</option>
           ))}
         </SelectField>
-        <TextField label="Budget (USD)" type="number" min="0" step="1" inputMode="numeric" required error={errors.budget} {...bind("budget")} />
+        <TextField label="Budget (AED)" type="number" min="0" step="1" inputMode="numeric" required error={errors.budget} {...bind("budget")} />
         <SelectField label="Owner" {...bind("ownerId")}>
           <OwnerOptions />
         </SelectField>

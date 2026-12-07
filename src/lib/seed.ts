@@ -490,7 +490,7 @@ export function buildSeed(today: ISODate): CRMData {
   addActivity("task", "Completed \"Kick-off call with Volt Cycle\"", -12, 16, "u_maya", { clientId: "c_volt" });
   addActivity("client", "Added Orchard Lane Bakery Group as a prospect", -9, 10, "u_ava", { clientId: "c_orchard" });
   addActivity("client", "Added Sable & Stone Architects as a prospect", -33, 12, "u_priya", { clientId: "c_sable" });
-  addActivity("expense", "Logged $3,200 location filming for Volt Cycle", -9, 18, "u_tomas", { clientId: "c_volt" });
+  addActivity("expense", "Logged AED 3,200 location filming for Volt Cycle", -9, 18, "u_tomas", { clientId: "c_volt" });
   addActivity("call", "Intro call with Larkspur Wealth Advisors", -24, 11, "u_priya", { clientId: "c_larkspur", leadId: "l_larkspur" });
   addActivity("note", "Added a note on Spring Roast Launch", -9, 11, "u_daniel", { clientId: "c_harbor", campaignId: "cmp_roast" });
   addActivity("meeting", "Workshop with Harbor & Pine on the subscription journey", -18, 13, "u_maya", { clientId: "c_harbor" });
