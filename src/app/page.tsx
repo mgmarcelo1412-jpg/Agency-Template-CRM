@@ -37,9 +37,9 @@ function Strip({
   children: ReactNode;
 }) {
   return (
-    <section className="relative overflow-hidden rounded-lg border border-line bg-white" aria-label={title}>
+    <section className="relative overflow-hidden rounded-md border border-line bg-white" aria-label={title}>
       <span className={cn("absolute inset-y-0 left-0 w-1", STRIP[tone].bar)} aria-hidden="true" />
-      <div className="flex items-center justify-between px-5 pt-4 sm:px-6">
+      <div className="flex items-center justify-between px-4 pt-3 sm:px-5">
         <h2 className={cn("text-sm font-semibold", STRIP[tone].text)}>{title}</h2>
         <Link href={href} className="inline-flex items-center gap-1 rounded text-xs font-medium text-ink-500 hover:text-ink">
           Open {title.toLowerCase()}
@@ -48,7 +48,7 @@ function Strip({
       </div>
       <div
         className={cn(
-          "grid gap-x-6 gap-y-5 px-5 pb-5 pt-4 sm:px-6",
+          "grid gap-x-5 gap-y-3 px-4 pb-4 pt-3 sm:px-5",
           columns === "three" ? "sm:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-4",
         )}
       >
@@ -79,11 +79,11 @@ function Dashboard() {
   return (
     <>
       <PageHeader
-        title="Dashboard"
+        title="Agency Overview"
         description={`${greeting()}, ${firstName(currentUser?.name ?? "there")}. It's ${formatLongDate(today)}.`}
       />
 
-      <div className="space-y-4">
+      <div className="space-y-3">
         <Strip title="Marketing" href="/marketing" tone="mkt" columns="three">
           <Stat label="Campaign spend" value={money(m.campaignSpend)} sub={`Last 90 days · ${m.activeCampaigns} active campaigns`} />
           <Stat label="Leads" value={num(m.leads)} sub={`Last 90 days · ${m.convertedLeads} converted`} />
@@ -113,7 +113,7 @@ function Dashboard() {
         </Strip>
       </div>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-3">
+      <div className="mt-5 grid gap-3 lg:grid-cols-3">
         <Card title="Revenue and expenses" description="Paid invoices and logged expenses, by month" className="lg:col-span-2">
           <BarChart
             ariaLabel="Revenue and expenses by month for the last six months"
@@ -137,7 +137,7 @@ function Dashboard() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+      <div className="mt-3 grid gap-3 lg:grid-cols-3">
         <Card title="Cash flow" description="Running total of revenue minus expenses over six months" className="lg:col-span-2">
           <AreaChart ariaLabel="Cumulative net cash flow over the last six months" data={months.map((p) => ({ label: p.label, value: p.cumulative }))} />
         </Card>
@@ -149,7 +149,7 @@ function Dashboard() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-3 grid gap-3 lg:grid-cols-2">
         <Card
           title="Upcoming tasks"
           action={
