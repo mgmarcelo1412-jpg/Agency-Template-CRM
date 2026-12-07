@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 import { StoreProvider } from "@/lib/store";
 import { AppShell } from "@/components/shell/AppShell";
+import { LiveSimulatorProvider } from "@/lib/live/LiveSimulatorProvider";
 
 export const metadata: Metadata = {
   title: { default: "Northlight Agency CRM", template: "%s · Northlight CRM" },
@@ -26,7 +27,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           Skip to content
         </a>
         <StoreProvider>
-          <AppShell>{children}</AppShell>
+          <LiveSimulatorProvider>
+            <AppShell>{children}</AppShell>
+          </LiveSimulatorProvider>
         </StoreProvider>
       </body>
     </html>

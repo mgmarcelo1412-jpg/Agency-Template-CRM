@@ -9,6 +9,7 @@ import { useCRM } from "@/lib/store";
 import { Icon, type IconName } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/Modal";
 import { Button, IconButton } from "@/components/ui/primitives";
+import { useLiveSimulator } from "@/lib/live/LiveSimulatorProvider";
 
 type Dept = "marketing" | "sales" | "finance" | "clients" | "none";
 
@@ -106,6 +107,7 @@ type Theme = "light" | "dark";
 
 function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathname: string; onNavigate?: () => void; theme: Theme; onToggleTheme: () => void }) {
   const { data, currentUserId, setCurrentUserId, resetDemo } = useCRM();
+  const { enabled: liveDemoEnabled, setEnabled: setLiveDemoEnabled } = useLiveSimulator();
   const [confirmReset, setConfirmReset] = useState(false);
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
@@ -168,6 +170,18 @@ function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathna
           <Icon name={theme === "dark" ? "sun" : "moon"} className="h-3.5 w-3.5" />
           {theme === "dark" ? "Use light mode" : "Use dark mode"}
         </Button>
+        <button
+          type="button"
+          onClick={() => setLiveDemoEnabled(!liveDemoEnabled)}
+          aria-pressed={liveDemoEnabled}
+          className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs font-medium text-ink-600 transition-colors hover:bg-ink-50 focus-visible:outline-2"
+        >
+          <span className="inline-flex items-center gap-2">
+            <span className={cn("h-2 w-2 rounded-full", liveDemoEnabled ? "bg-fin-500" : "bg-ink-300")} aria-hidden="true" />
+            Live demo: {liveDemoEnabled ? "On" : "Off"}
+          </span>
+          <span className="text-ink-400">{liveDemoEnabled ? "Pause" : "Resume"}</span>
+        </button>
         <p className="text-xs leading-snug text-ink-400">
           {AGENCY_NAME} is a demo workspace. Everything is saved in this browser only.
         </p>

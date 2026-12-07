@@ -129,6 +129,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const t = todayISO();
         setToday(t);
         setData(buildSeed(t));
+        if (typeof window !== "undefined") window.dispatchEvent(new Event("northlight-crm:reset"));
       },
       userById,
       clientById: indexBy(data.clients),

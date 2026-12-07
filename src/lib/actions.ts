@@ -37,29 +37,34 @@ export interface ActivityInput {
   invoiceId?: ID | null;
 }
 
+export interface ActionOptions {
+  /** Used by the live demo simulator without changing the selected user. */
+  actorId?: ID;
+}
+
 export interface CRMActions {
   saveClient: (client: Client) => void;
   saveContact: (contact: Contact) => void;
   deleteContact: (id: ID) => void;
   saveCampaign: (campaign: Campaign) => void;
   deleteCampaign: (id: ID) => void;
-  saveLead: (lead: Lead, initialNote?: string) => void;
+  saveLead: (lead: Lead, initialNote?: string, options?: ActionOptions) => void;
   deleteLead: (id: ID) => void;
   saveOpportunity: (opportunity: Opportunity) => void;
-  moveOpportunity: (id: ID, stage: Stage) => void;
+  moveOpportunity: (id: ID, stage: Stage, options?: ActionOptions) => void;
   deleteOpportunity: (id: ID) => void;
   saveProject: (project: Project) => void;
   deleteProject: (id: ID) => void;
-  saveInvoice: (invoice: Invoice) => void;
+  saveInvoice: (invoice: Invoice, options?: ActionOptions) => void;
   markInvoiceSent: (id: ID) => void;
-  markInvoicePaid: (id: ID) => void;
+  markInvoicePaid: (id: ID, options?: ActionOptions) => void;
   deleteInvoice: (id: ID) => void;
   saveExpense: (expense: Expense) => void;
   deleteExpense: (id: ID) => void;
   saveTask: (task: Task) => void;
-  toggleTask: (id: ID) => void;
+  toggleTask: (id: ID, options?: ActionOptions) => void;
   deleteTask: (id: ID) => void;
-  addNote: (parentType: NoteParent, parentId: ID, body: string) => void;
+  addNote: (parentType: NoteParent, parentId: ID, body: string, options?: ActionOptions) => void;
   deleteNote: (id: ID) => void;
   logActivity: (input: ActivityInput) => void;
 }
@@ -115,12 +120,12 @@ function linksForParent(d: CRMData, type: NoteParent, id: ID): { links: Partial<
 }
 
 export function createActions(update: Updater, getData: () => CRMData, getUserId: () => ID): CRMActions {
-  const make = (input: ActivityInput): Activity => ({
+  const make = (input: ActivityInput, actorId?: ID): Activity => ({
     id: uid("a"),
     kind: input.kind,
     summary: input.summary,
     at: nowISO(),
-    actorId: getUserId(),
+    actorId: actorId ?? getUserId(),
     clientId: input.clientId ?? null,
     campaignId: input.campaignId ?? null,
     leadId: input.leadId ?? null,
@@ -130,7 +135,7 @@ export function createActions(update: Updater, getData: () => CRMData, getUserId
   const withActivity = (d: CRMData, a: Activity | null): CRMData =>
     a ? { ...d, activities: [a, ...d.activities].slice(0, 400) } : d;
 
-  const saveInvoice = (invoice: Invoice) => {
+  const saveInvoice = (invoice: Invoice, options?: ActionOptions) => {
     const data = getData();
     const prev = data.invoices.find((x) => x.id === invoice.id);
     const today = todayISO();
@@ -141,15 +146,15 @@ export function createActions(update: Updater, getData: () => CRMData, getUserId
     };
     let act: Activity | null = null;
     if (!prev) {
-      act = make({ kind: "invoice", summary: `Created invoice ${next.number}`, clientId: next.clientId, invoiceId: next.id });
+      act = make({ kind: "invoice", summary: `Created invoice ${next.number}`, clientId: next.clientId, invoiceId: next.id }, options?.actorId);
     } else if (prev.status !== next.status) {
       const verb = next.status === "Paid" ? "Recorded payment for" : next.status === "Sent" ? "Sent" : "Moved to draft:";
-      act = make({ kind: "invoice", summary: `${verb} invoice ${next.number}`, clientId: next.clientId, invoiceId: next.id });
+      act = make({ kind: "invoice", summary: `${verb} invoice ${next.number}`, clientId: next.clientId, invoiceId: next.id }, options?.actorId);
     }
     update((d) => withActivity({ ...d, invoices: upsert(d.invoices, next) }, act));
   };
 
-  const saveOpportunity = (opportunity: Opportunity) => {
+  const saveOpportunity = (opportunity: Opportunity, options?: ActionOptions) => {
     const prev = getData().opportunities.find((x) => x.id === opportunity.id);
     const today = todayISO();
     const closed = opportunity.stage === "Won" || opportunity.stage === "Lost";
@@ -160,10 +165,10 @@ export function createActions(update: Updater, getData: () => CRMData, getUserId
     };
     let act: Activity | null = null;
     if (!prev) {
-      act = make({ kind: "stage", summary: `Created deal "${next.name}"`, clientId: next.clientId, opportunityId: next.id });
+      act = make({ kind: "stage", summary: `Created deal "${next.name}"`, clientId: next.clientId, opportunityId: next.id }, options?.actorId);
     } else if (prev.stage !== next.stage) {
       const verb = next.stage === "Won" ? "Won" : next.stage === "Lost" ? "Lost" : `Moved to ${next.stage}:`;
-      act = make({ kind: "stage", summary: `${verb} "${next.name}"`, clientId: next.clientId, opportunityId: next.id });
+      act = make({ kind: "stage", summary: `${verb} "${next.name}"`, clientId: next.clientId, opportunityId: next.id }, options?.actorId);
     }
     update((d) => withActivity({ ...d, opportunities: upsert(d.opportunities, next) }, act));
   };
@@ -209,14 +214,14 @@ export function createActions(update: Updater, getData: () => CRMData, getUserId
         notes: d.notes.filter((n) => !(n.parentType === "campaign" && n.parentId === id)),
       })),
 
-    saveLead: (lead, initialNote) => {
+    saveLead: (lead, initialNote, options) => {
       const prev = getData().leads.find((x) => x.id === lead.id);
       let act: Activity | null = null;
-      if (!prev) act = make({ kind: "lead", summary: `New lead: ${lead.name}${lead.company ? ` (${lead.company})` : ""}`, leadId: lead.id, clientId: lead.clientId });
-      else if (prev.status !== lead.status) act = make({ kind: "lead", summary: `${lead.name} is now ${lead.status.toLowerCase()}`, leadId: lead.id, clientId: lead.clientId });
+      if (!prev) act = make({ kind: "lead", summary: `New lead: ${lead.name}${lead.company ? ` (${lead.company})` : ""}`, leadId: lead.id, clientId: lead.clientId }, options?.actorId);
+      else if (prev.status !== lead.status) act = make({ kind: "lead", summary: `${lead.name} is now ${lead.status.toLowerCase()}`, leadId: lead.id, clientId: lead.clientId }, options?.actorId);
       const note: Note | null =
         !prev && initialNote && initialNote.trim()
-          ? { id: uid("n"), parentType: "lead", parentId: lead.id, body: initialNote.trim(), authorId: getUserId(), createdAt: nowISO() }
+          ? { id: uid("n"), parentType: "lead", parentId: lead.id, body: initialNote.trim(), authorId: options?.actorId ?? getUserId(), createdAt: nowISO() }
           : null;
       update((d) => {
         const next = withActivity({ ...d, leads: upsert(d.leads, lead) }, act);
@@ -234,9 +239,9 @@ export function createActions(update: Updater, getData: () => CRMData, getUserId
       })),
 
     saveOpportunity,
-    moveOpportunity: (id, stage) => {
+    moveOpportunity: (id, stage, options) => {
       const opp = getData().opportunities.find((x) => x.id === id);
-      if (opp && opp.stage !== stage) saveOpportunity({ ...opp, stage });
+      if (opp && opp.stage !== stage) saveOpportunity({ ...opp, stage }, options);
     },
     deleteOpportunity: (id) =>
       update((d) => ({
@@ -262,9 +267,9 @@ export function createActions(update: Updater, getData: () => CRMData, getUserId
       const inv = getData().invoices.find((x) => x.id === id);
       if (inv && inv.status === "Draft") saveInvoice({ ...inv, status: "Sent" });
     },
-    markInvoicePaid: (id) => {
+    markInvoicePaid: (id, options) => {
       const inv = getData().invoices.find((x) => x.id === id);
-      if (inv && inv.status !== "Paid") saveInvoice({ ...inv, status: "Paid", paidDate: todayISO() });
+      if (inv && inv.status !== "Paid") saveInvoice({ ...inv, status: "Paid", paidDate: todayISO() }, options);
     },
     deleteInvoice: (id) =>
       update((d) => ({
@@ -291,12 +296,12 @@ export function createActions(update: Updater, getData: () => CRMData, getUserId
       const act = prev ? null : make({ kind: "task", summary: `Created task "${task.title}"`, clientId: task.clientId, campaignId: task.campaignId, opportunityId: task.opportunityId });
       update((d) => withActivity({ ...d, tasks: upsert(d.tasks, next) }, act));
     },
-    toggleTask: (id) => {
+    toggleTask: (id, options) => {
       const task = getData().tasks.find((x) => x.id === id);
       if (!task) return;
       const done = !task.done;
       const act = done
-        ? make({ kind: "task", summary: `Completed "${task.title}"`, clientId: task.clientId, campaignId: task.campaignId, opportunityId: task.opportunityId })
+        ? make({ kind: "task", summary: `Completed "${task.title}"`, clientId: task.clientId, campaignId: task.campaignId, opportunityId: task.opportunityId }, options?.actorId)
         : null;
       update((d) =>
         withActivity(
@@ -307,12 +312,12 @@ export function createActions(update: Updater, getData: () => CRMData, getUserId
     },
     deleteTask: (id) => update((d) => ({ ...d, tasks: without(d.tasks, id) })),
 
-    addNote: (parentType, parentId, body) => {
+    addNote: (parentType, parentId, body, options) => {
       const text = body.trim();
       if (!text) return;
       const { links, label } = linksForParent(getData(), parentType, parentId);
-      const note: Note = { id: uid("n"), parentType, parentId, body: text, authorId: getUserId(), createdAt: nowISO() };
-      const act = make({ kind: "note", summary: `Added a note on ${label}`, ...links });
+      const note: Note = { id: uid("n"), parentType, parentId, body: text, authorId: options?.actorId ?? getUserId(), createdAt: nowISO() };
+      const act = make({ kind: "note", summary: `Added a note on ${label}`, ...links }, options?.actorId);
       update((d) => withActivity({ ...d, notes: [note, ...d.notes] }, act));
     },
     deleteNote: (id) => update((d) => ({ ...d, notes: without(d.notes, id) })),
