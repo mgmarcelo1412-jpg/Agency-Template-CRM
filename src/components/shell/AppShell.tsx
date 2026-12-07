@@ -164,7 +164,6 @@ function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathna
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [theme, setTheme] = useState<Theme>("light");
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -172,11 +171,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     setDrawerOpen(false);
   }, [pathname]);
-
-  useEffect(() => {
-    const savedSidebar = window.localStorage.getItem("northlight-crm:sidebar") as "open" | "closed" | null;
-    if (savedSidebar) setSidebarOpen(savedSidebar === "open");
-  }, []);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("northlight-crm:theme") as Theme | null;
@@ -190,14 +184,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       const next = current === "dark" ? "light" : "dark";
       window.localStorage.setItem("northlight-crm:theme", next);
       document.documentElement.classList.toggle("dark", next === "dark");
-      return next;
-    });
-  };
-
-  const toggleSidebar = () => {
-    setSidebarOpen((current) => {
-      const next = !current;
-      window.localStorage.setItem("northlight-crm:sidebar", next ? "open" : "closed");
       return next;
     });
   };
@@ -218,20 +204,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [drawerOpen]);
 
   return (
-    <div className={cn("min-h-screen transition-[padding] duration-200", sidebarOpen ? "lg:pl-64" : "lg:pl-0")}>
-      <aside id="desktop-menu" className={cn("fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-line bg-white lg:block", !sidebarOpen && "lg:hidden")}>
+    <div className="min-h-screen lg:pl-64">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-line bg-white lg:block">
         <SidebarContent pathname={pathname} theme={theme} onToggleTheme={toggleTheme} />
       </aside>
 
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-white px-4 py-2.5 sm:px-6 lg:px-8">
-        <IconButton
-          label={sidebarOpen ? "Hide menu" : "Show menu"}
-          icon="menu"
-          aria-expanded={sidebarOpen}
-          aria-controls="desktop-menu"
-          className="hidden lg:inline-flex"
-          onClick={toggleSidebar}
-        />
         <IconButton
           label="Open menu"
           icon="menu"
