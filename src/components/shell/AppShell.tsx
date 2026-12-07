@@ -90,9 +90,11 @@ function Brand() {
                 <stop offset="1" stopColor="#0E6F56" />
               </linearGradient>
             </defs>
-            <path d="M18.2 2.1c-4.1 1.2-7.3 4.3-8.9 8.1l-4.1.5-3 3 6.4 1.2 3.7 3.7 1.2 6.4 3-3 .5-4.1c3.8-1.6 6.9-4.8 8.1-8.9L27 2l-9 0.1Z" fill="url(#northlightRocket)" />
-            <circle cx="18.7" cy="8.2" r="2.1" fill="#fff" />
-            <path d="m8.9 16.7-3.2 3.2M10.5 18.3l-3.2 3.2" stroke="#0E6F56" strokeWidth="1.6" strokeLinecap="round" />
+            <g transform="rotate(24 16 12)">
+              <path d="M18.2 2.1c-4.1 1.2-7.3 4.3-8.9 8.1l-4.1.5-3 3 6.4 1.2 3.7 3.7 1.2 6.4 3-3 .5-4.1c3.8-1.6 6.9-4.8 8.1-8.9L27 2l-9 0.1Z" fill="url(#northlightRocket)" />
+              <circle cx="18.7" cy="8.2" r="2.1" fill="#fff" />
+              <path d="m8.9 16.7-3.2 3.2M10.5 18.3l-3.2 3.2" stroke="#0E6F56" strokeWidth="1.6" strokeLinecap="round" />
+            </g>
           </svg>
         </span>
       </span>
