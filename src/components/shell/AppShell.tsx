@@ -245,7 +245,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           className="lg:hidden"
           onClick={() => setDrawerOpen(true)}
         />
-        <Brand />
+        <div className="ml-auto">
+          <Brand />
+        </div>
       </header>
 
       {drawerOpen && (
