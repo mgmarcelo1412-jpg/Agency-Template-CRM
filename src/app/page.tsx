@@ -37,7 +37,7 @@ function Strip({
   children: ReactNode;
 }) {
   return (
-    <section className="relative overflow-hidden rounded-md border border-line bg-white" aria-label={title}>
+    <section className="relative min-w-0 overflow-hidden rounded-md border border-line bg-white" aria-label={title}>
       <span className={cn("absolute inset-y-0 left-0 w-1", STRIP[tone].bar)} aria-hidden="true" />
       <div className="flex items-center justify-between px-4 pt-3 sm:px-5">
         <h2 className={cn("text-sm font-semibold", STRIP[tone].text)}>{title}</h2>

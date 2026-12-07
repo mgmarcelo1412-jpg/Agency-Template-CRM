@@ -9,6 +9,7 @@
   }
   body {
     @apply bg-canvas font-sans text-ink antialiased;
+    overflow-x: hidden;
   }
   :focus-visible {
     outline: 2px solid theme("colors.sales.500");
