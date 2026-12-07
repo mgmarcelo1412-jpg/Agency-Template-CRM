@@ -45,13 +45,6 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
   },
 ];
 
-const DEPT_ACTIVE: Record<Dept, string> = {
-  marketing: "border-mkt-500 bg-mkt-50 text-mkt-700",
-  sales: "border-sales-500 bg-sales-50 text-sales-700",
-  finance: "border-fin-500 bg-fin-50 text-fin-700",
-  clients: "border-ochre-500 bg-ochre-50 text-ochre-700",
-  none: "border-ink bg-ink-50 text-ink",
-};
 const DEPT_DOT: Record<Dept, string> = {
   marketing: "bg-mkt-500",
   sales: "bg-sales-500",
@@ -127,8 +120,8 @@ function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathna
                       onClick={onNavigate}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex items-center gap-3 rounded-md border-l-2 px-3 py-2 text-sm font-medium transition-colors",
-                        active ? DEPT_ACTIVE[item.dept] : "border-transparent text-ink-600 hover:bg-ink-50 hover:text-ink",
+                        "flex items-center gap-3 rounded-md border px-3 py-2 text-sm font-medium transition-colors",
+                        active ? "border-line bg-ink-50 text-ink" : "border-transparent text-ink-600 hover:border-line hover:bg-ink-50 hover:text-ink",
                       )}
                     >
                       <Icon name={item.icon} className="h-[18px] w-[18px]" />
