@@ -113,7 +113,7 @@ function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathna
 
   return (
     <div className="flex h-full flex-col">
-      <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-4">
+      <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-4 pt-5 lg:pt-7">
         {NAV.map((section) => (
           <div key={section.group} className="mb-5">
             <p className="px-3 pb-1.5 text-xs font-medium text-ink-400">{section.group}</p>
