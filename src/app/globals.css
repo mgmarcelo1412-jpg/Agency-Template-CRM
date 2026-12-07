@@ -41,19 +41,19 @@
     color-scheme: dark;
   }
   .dark body {
-    background-color: #0d1520;
-    color: #e7edf5;
+    background-color: #111111;
+    color: #f2f2f2;
   }
-  .dark .bg-white { background-color: #162231 !important; }
-  .dark .bg-canvas, .dark .bg-ink-50 { background-color: #111c29 !important; }
-  .dark .bg-ink-50\/50, .dark .bg-ink-50\/60 { background-color: #172536 !important; }
-  .dark .border-line, .dark .divide-line { border-color: #2b3b4e !important; }
-  .dark .text-ink { color: #e7edf5 !important; }
-  .dark .text-ink-600 { color: #c0ccda !important; }
-  .dark .text-ink-500 { color: #9cacbf !important; }
-  .dark .text-ink-400 { color: #8293a8 !important; }
-  .dark input, .dark select, .dark textarea { background-color: #162231; color: #e7edf5; border-color: #3a4b60; }
-  .dark option { background-color: #162231; color: #e7edf5; }
-  .dark table thead { background-color: #172536 !important; }
+  .dark .bg-white { background-color: #1c1c1c !important; }
+  .dark .bg-canvas, .dark .bg-ink-50 { background-color: #151515 !important; }
+  .dark .bg-ink-50\/50, .dark .bg-ink-50\/60 { background-color: #202020 !important; }
+  .dark .border-line, .dark .divide-line { border-color: #333333 !important; }
+  .dark .text-ink { color: #f2f2f2 !important; }
+  .dark .text-ink-600 { color: #d0d0d0 !important; }
+  .dark .text-ink-500 { color: #a3a3a3 !important; }
+  .dark .text-ink-400 { color: #858585 !important; }
+  .dark input, .dark select, .dark textarea { background-color: #1c1c1c; color: #f2f2f2; border-color: #404040; }
+  .dark option { background-color: #1c1c1c; color: #f2f2f2; }
+  .dark table thead { background-color: #202020 !important; }
   .dark .shadow-xl, .dark .shadow-card { box-shadow: 0 12px 32px rgba(0, 0, 0, .35); }
 }
