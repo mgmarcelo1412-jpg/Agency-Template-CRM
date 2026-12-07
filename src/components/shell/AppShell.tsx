@@ -231,15 +231,17 @@ export function AppShell({ children }: { children: ReactNode }) {
             aria-label="Menu"
             className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-white shadow-xl"
           >
-            <button
-              ref={closeRef}
-              type="button"
-              onClick={() => setDrawerOpen(false)}
-              aria-label="Close menu"
-              className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-500 hover:bg-ink-50"
-            >
-              <Icon name="close" className="h-4 w-4" />
-            </button>
+            <div className="flex h-12 items-center justify-end border-b border-line px-3">
+              <button
+                ref={closeRef}
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                aria-label="Close menu"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-500 hover:bg-ink-50"
+              >
+                <Icon name="close" className="h-4 w-4" />
+              </button>
+            </div>
             <SidebarContent pathname={pathname} onNavigate={() => setDrawerOpen(false)} theme={theme} onToggleTheme={toggleTheme} />
           </div>
         </div>
