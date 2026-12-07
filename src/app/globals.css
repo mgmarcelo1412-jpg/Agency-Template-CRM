@@ -35,6 +35,67 @@
   }
 }
 
+@layer components {
+  .brand-icon {
+    display: inline-flex;
+    height: 26px;
+    min-width: 28px;
+    align-items: flex-end;
+    gap: 5px;
+  }
+  .brand-bar {
+    display: block;
+    width: 6px;
+    flex: 0 0 6px;
+    border-radius: 999px;
+    transition: transform 200ms ease;
+  }
+  .brand-bar-1 { height: 12px; background: #5a4ae3; }
+  .brand-bar-2 { height: 19px; background: #0f5288; }
+  .brand-bar-3 { height: 26px; background: #0e6f56; }
+  .brand-logo:hover .brand-bar,
+  .brand-logo:focus-visible .brand-bar { transform: scale(0.9); }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+  .brand-name {
+    background: linear-gradient(90deg, #1e1b4b 0%, #5a4ae3 45%, #0e6f56 100%);
+    background-clip: text;
+    color: transparent;
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .brand-tagline {
+    position: relative;
+    display: inline-flex;
+    min-height: 15px;
+    align-items: center;
+    margin-top: 2px;
+    color: #64748b;
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .brand-rocket {
+    position: absolute;
+    right: 0;
+    width: 22px;
+    height: 18px;
+    opacity: 0;
+    transform: translateX(-28px) scale(0.65);
+    transition: opacity 200ms ease, transform 250ms ease;
+  }
+  .brand-logo:hover .brand-tagline > span,
+  .brand-logo:focus-visible .brand-tagline > span { opacity: 0; transform: translateX(5px); }
+  .brand-tagline > span { transition: opacity 200ms ease, transform 250ms ease; }
+  .brand-logo:hover .brand-rocket,
+  .brand-logo:focus-visible .brand-rocket { opacity: 1; transform: translateX(0) scale(1); }
+  .dark .brand-name { background-image: linear-gradient(90deg, #c4b5fd 0%, #8b7cf6 45%, #6ee7b7 100%); }
+  .dark .brand-tagline { color: #a3a3a3; }
+}
+
 /* The CRM uses a small semantic palette. These overrides keep the existing
    utility classes readable when the user switches the shared shell to dark. */
 @layer base {

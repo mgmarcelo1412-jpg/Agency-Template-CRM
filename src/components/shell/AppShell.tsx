@@ -61,15 +61,29 @@ const DEPT_DOT: Record<Dept, string> = {
 
 function Brand() {
   return (
-    <Link href="/" className="flex items-center gap-2.5">
-      <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden="true">
-        <rect x="2.5" y="11" width="5" height="10" rx="1.5" fill="#5A3DD1" />
-        <rect x="9.5" y="6" width="5" height="15" rx="1.5" fill="#095C99" />
-        <rect x="16.5" y="2" width="5" height="19" rx="1.5" fill="#0C7250" />
-      </svg>
-      <span className="leading-tight">
-        <span className="block text-sm font-semibold text-ink">Northlight</span>
-        <span className="block text-xs text-ink-500">Agency CRM</span>
+    <Link href="/" className="brand-logo flex items-center gap-3" aria-label="Northlight Agency CRM home">
+      <span className="brand-icon" aria-hidden="true">
+        <span className="brand-bar brand-bar-1" />
+        <span className="brand-bar brand-bar-2" />
+        <span className="brand-bar brand-bar-3" />
+      </span>
+      <span className="brand-text">
+        <span className="brand-name">Northlight</span>
+        <span className="brand-tagline">
+          <span>Agency CRM</span>
+          <svg className="brand-rocket" aria-hidden="true" viewBox="0 0 32 24" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="northlightRocket" x1="0" y1="1" x2="1" y2="0">
+                <stop stopColor="#1E1B4B" />
+                <stop offset=".48" stopColor="#5A4AE3" />
+                <stop offset="1" stopColor="#0E6F56" />
+              </linearGradient>
+            </defs>
+            <path d="M18.2 2.1c-4.1 1.2-7.3 4.3-8.9 8.1l-4.1.5-3 3 6.4 1.2 3.7 3.7 1.2 6.4 3-3 .5-4.1c3.8-1.6 6.9-4.8 8.1-8.9L27 2l-9 0.1Z" fill="url(#northlightRocket)" />
+            <circle cx="18.7" cy="8.2" r="2.1" fill="#fff" />
+            <path d="m8.9 16.7-3.2 3.2M10.5 18.3l-3.2 3.2" stroke="#0E6F56" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+        </span>
       </span>
     </Link>
   );
