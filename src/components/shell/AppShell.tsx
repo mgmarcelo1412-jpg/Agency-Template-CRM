@@ -201,6 +201,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     document.documentElement.classList.toggle("dark", initial === "dark");
   }, []);
 
+  useEffect(() => {
+    const syncThemePreference = (event: Event) => {
+      const mode = (event as CustomEvent<Theme>).detail;
+      if (mode !== "light" && mode !== "dark") return;
+      setTheme(mode);
+      window.localStorage.setItem("northlight-crm:theme", mode);
+      document.documentElement.classList.toggle("dark", mode === "dark");
+    };
+    window.addEventListener("northlight-theme-change", syncThemePreference);
+    return () => window.removeEventListener("northlight-theme-change", syncThemePreference);
+  }, []);
+
   const toggleTheme = () => {
     setTheme((current) => {
       const next = current === "dark" ? "light" : "dark";
