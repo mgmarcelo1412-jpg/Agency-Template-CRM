@@ -114,20 +114,20 @@ src/
 
 ## Supabase database and employee logins
 
-The CRM can use Supabase for a shared Postgres workspace and employee authentication. Without Supabase environment variables, it continues to use the local demo storage.
+The CRM can use Supabase for employee authentication and private per-account Postgres workspaces. Without Supabase environment variables, it continues to use browser-local demo storage.
 
 ### Connect a Supabase project
 
 1. Create a Supabase project on the Free plan.
-2. In Supabase SQL Editor, run supabase/migrations/202612070001_initial.sql.
+2. In Supabase SQL Editor, run the SQL migration files in order: `202612070001_initial.sql`, then `202612080001_private_employee_workspaces.sql`.
 3. Copy .env.example to .env.local and fill in:
    - NEXT_PUBLIC_SUPABASE_URL
    - NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
    - SUPABASE_SERVICE_ROLE_KEY (server-only; never expose it in browser code)
    - SUPABASE_BOOTSTRAP_SECRET (a one-time secret for setting up the first administrator)
 4. Restart the Next.js dev server and open /setup-admin. Create the first admin with a username and password.
-5. The admin can create employee accounts at Team access. Employees sign in with username and password; they do not need email addresses. Supabase Auth uses a private synthetic identifier behind the scenes, and no sign-in email is sent.
+5. The admin can create employee accounts at Team access. Only admins can open Team access or manage accounts. Employees sign in with username and password; they do not need email addresses. Supabase Auth uses a private synthetic identifier behind the scenes, and no sign-in email is sent.
 
-The first signed-in user imports this browser's saved demo CRM data if the shared database is empty. Afterward, employees use the same shared workspace record in Postgres. The app keeps the existing local-storage demo behavior when Supabase is not configured.
+Each signed-in account has its own private workspace. Employees cannot read one another's CRM records, and admins cannot read employee workspaces. When the private-workspace migration runs, it copies the previous shared workspace into the first active admin's workspace; employees start with empty workspaces. The app keeps browser-local demo storage when Supabase is not configured.
 
 Supabase's Free plan currently includes 500 MB database storage and 50,000 monthly active users. Free projects may pause after a week of inactivity, so it is suitable for training and early use rather than a guaranteed always-on production service. See [Supabase pricing](https://supabase.com/pricing).

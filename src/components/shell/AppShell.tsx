@@ -102,7 +102,7 @@ function Brand() {
 type Theme = "light" | "dark";
 
 function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathname: string; onNavigate?: () => void; theme: Theme; onToggleTheme: () => void }) {
-  const { currentUser, resetDemo, storageError } = useCRM();
+  const { currentUser, resetDemo, storageError, profileRole } = useCRM();
   const { enabled: liveDemoEnabled, setEnabled: setLiveDemoEnabled } = useLiveSimulator();
   const [confirmReset, setConfirmReset] = useState(false);
   const router = useRouter();
@@ -116,11 +116,14 @@ function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathna
   return (
     <div className="flex h-full flex-col">
       <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-4 pt-5 lg:pt-7">
-        {NAV.map((section) => (
+        {NAV.map((section) => {
+          const items = section.items.filter((item) => item.href !== "/team" || !isSupabaseConfigured || profileRole === "admin");
+          if (!items.length) return null;
+          return (
           <div key={section.group} className="mb-5">
             <p className="px-3 pb-1.5 text-xs font-medium text-ink-400">{section.group}</p>
             <ul className="space-y-0.5">
-              {section.items.map((item) => {
+              {items.map((item) => {
                 const active = isActive(item.href);
                 return (
                   <li key={item.href}>
@@ -144,7 +147,8 @@ function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathna
               })}
             </ul>
           </div>
-        ))}
+          );
+        })}
       </nav>
       <div className="space-y-3 border-t border-line px-4 py-4">
         <div className="flex items-center justify-between gap-2">
@@ -175,7 +179,7 @@ function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathna
           <span className="text-ink-400">{liveDemoEnabled ? "Pause" : "Resume"}</span>
         </button>
         <p className="text-xs leading-snug text-ink-400">
-          {storageError ? "Database connection issue: " + storageError : isSupabaseConfigured ? "Shared workspace data is saved to Supabase." : AGENCY_NAME + " demo data is saved in this browser."}
+          {storageError ? "Database connection issue: " + storageError : isSupabaseConfigured ? "Your private workspace is saved to Supabase." : AGENCY_NAME + " demo data is saved in this browser."}
         </p>
       </div>
       <ConfirmDialog
@@ -196,6 +200,8 @@ function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathna
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { hydrated, profileRole } = useCRM();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [theme, setTheme] = useState<Theme>("light");
@@ -210,6 +216,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     setDrawerOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || pathname === "/login" || pathname === "/setup-admin" || !hydrated) return;
+    if (!profileRole) router.replace("/login");
+    else if (pathname === "/team" && profileRole !== "admin") router.replace("/");
+  }, [hydrated, pathname, profileRole, router]);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("northlight-crm:theme") as Theme | null;
@@ -251,6 +263,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [drawerOpen]);
 
   if (pathname === "/login" || pathname === "/setup-admin") return <>{children}</>;
+
+  if (isSupabaseConfigured && (!hydrated || !profileRole || (pathname === "/team" && profileRole !== "admin"))) {
+    return <div role="status" aria-live="polite" className="grid min-h-screen place-items-center bg-ink-50 text-sm text-ink-500">Loading secure workspace…</div>;
+  }
 
   return (
     <div className={cn("min-h-screen transition-[padding] duration-200", sidebarOpen ? "lg:pl-64" : "lg:pl-0")}>

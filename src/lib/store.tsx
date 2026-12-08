@@ -45,6 +45,7 @@ export interface CRMContextValue extends Lookups {
   /** False until the browser's saved data (or the demo data) has been loaded. */
   hydrated: boolean;
   storageError: string | null;
+  profileRole: "admin" | "employee" | null;
   today: ISODate;
   currentUserId: ID;
   currentUser: TeamMember | undefined;
@@ -69,6 +70,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<CRMData>(emptyData);
   const [hydrated, setHydrated] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
+  const [profileRole, setProfileRole] = useState<"admin" | "employee" | null>(null);
   const [today, setToday] = useState<ISODate>("2000-01-01");
   const [currentUserId, setCurrentUserId] = useState<ID>("u_maya");
 
@@ -105,6 +107,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       } else {
         setData(buildSeed(t));
       }
+      setProfileRole(null);
       setHydrated(true);
     };
 
@@ -122,36 +125,57 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!user) {
           if (!cancelled) {
             setData(buildSeed(t));
+            setProfileRole(null);
             setHydrated(true);
           }
           return;
         }
-        const [{ data: record, error: dataError }, { data: profile }] = await Promise.all([
-          supabase.from("workspace_data").select("data").eq("id", "main").maybeSingle(),
-          supabase.from("profiles").select("team_member_id").eq("id", user.id).maybeSingle(),
+        const [{ data: record, error: dataError }, { data: profile, error: profileError }] = await Promise.all([
+          supabase.from("private_workspace_data").select("data").eq("owner_id", user.id).maybeSingle(),
+          supabase.from("profiles").select("role, active, display_name, team_member_id").eq("id", user.id).maybeSingle(),
         ]);
         if (dataError) throw dataError;
+        if (profileError) throw profileError;
         if (cancelled) return;
+        if (!profile || !profile.active || !["admin", "employee"].includes(profile.role)) {
+          setData(emptyData());
+          setProfileRole(null);
+          setHydrated(true);
+          return;
+        }
+        setProfileRole(profile.role);
         if (record?.data && Array.isArray(record.data.clients)) {
           setData({ ...emptyData(), ...record.data });
         } else {
-          const saved = loadLocal();
-          const initial = saved?.version === 1 && saved.data && Array.isArray(saved.data.clients)
-            ? { ...emptyData(), ...saved.data }
-            : buildSeed(t);
+          const initials = profile.display_name.trim().split(/\s+/).map((part: string) => part[0]).slice(0, 2).join("").toUpperCase() || "U";
+          const initial = emptyData();
+          initial.team = [{
+            id: profile.team_member_id || user.id,
+            name: profile.display_name,
+            role: profile.role === "admin" ? "Workspace Admin" : "Employee",
+            initials,
+            tone: "violet",
+          }];
           setData(initial);
         }
         if (profile?.team_member_id) setCurrentUserId(profile.team_member_id);
         setHydrated(true);
       } catch (error) {
         if (cancelled) return;
-        setStorageError(error instanceof Error ? error.message : "Could not read the shared database.");
-        useLocal();
+        setStorageError(error instanceof Error ? error.message : "Could not read your private workspace.");
+        setData(emptyData());
+        setProfileRole(null);
+        setHydrated(true);
       }
     }
 
     void loadWorkspace();
-    const subscription = supabase?.auth.onAuthStateChange(() => {
+    const subscription = supabase?.auth.onAuthStateChange((_event, session) => {
+      const nextUserId = session?.user?.id ?? null;
+      if (nextUserId !== loadedUserId) {
+        setHydrated(false);
+        setProfileRole(null);
+      }
       window.setTimeout(() => { void loadWorkspace(); }, 0);
     }).data.subscription;
     return () => {
@@ -166,7 +190,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => window.clearInterval(id);
   }, []);
 
-  // Save changes to the shared database when configured; otherwise retain demo-local storage.
+  // Save changes to this signed-in user's private database workspace.
   useEffect(() => {
     if (!hydrated) return;
     if (!isSupabaseConfigured) {
@@ -183,22 +207,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try {
         const supabase = createSupabaseBrowserClient();
         const { data: { user } } = await supabase.auth.getUser();
-        if (!user || cancelled) return;
-        const { error } = await supabase.from("workspace_data").upsert(
-          { id: "main", data, updated_by: user.id, updated_at: new Date().toISOString() },
-          { onConflict: "id" },
+        if (!user || !profileRole || cancelled) return;
+        const { error } = await supabase.from("private_workspace_data").upsert(
+          { owner_id: user.id, data, updated_by: user.id, updated_at: new Date().toISOString() },
+          { onConflict: "owner_id" },
         );
         if (error) throw error;
         if (!cancelled) setStorageError(null);
       } catch (error) {
-        if (!cancelled) setStorageError(error instanceof Error ? error.message : "Could not save to the shared database.");
+        if (!cancelled) setStorageError(error instanceof Error ? error.message : "Could not save to your private workspace.");
       }
     }, 300);
     return () => {
       cancelled = true;
       window.clearTimeout(timeout);
     };
-  }, [data, currentUserId, hydrated]);
+  }, [data, currentUserId, hydrated, profileRole]);
 
   const value = useMemo<CRMContextValue>(() => {
     const userById = indexBy(data.team);
@@ -206,6 +230,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       data,
       hydrated,
       storageError,
+      profileRole,
       today,
       currentUserId,
       currentUser: userById.get(currentUserId) ?? data.team[0],
@@ -226,7 +251,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       projectById: indexBy(data.projects),
       invoiceById: indexBy(data.invoices),
     };
-  }, [data, hydrated, storageError, today, currentUserId, actions]);
+  }, [data, hydrated, storageError, profileRole, today, currentUserId, actions]);
 
   return <CRMContext.Provider value={value}>{children}</CRMContext.Provider>;
 }
