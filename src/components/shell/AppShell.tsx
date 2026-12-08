@@ -235,7 +235,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (pathname === "/login" || pathname === "/setup-admin") return <>{children}</>;
 
-  if (isSupabaseConfigured && (!hydrated || !profileRole || (pathname === "/team" && profileRole !== "admin"))) {
+  if (isSupabaseConfigured && (!hydrated || !profileRole || (pathname === "/team" && profileRole !== "admin" && profileRole !== "super_admin"))) {
     return <div role="status" aria-live="polite" className="grid min-h-screen place-items-center bg-ink-50 text-sm text-ink-500">Loading secure workspace…</div>;
   }
 
