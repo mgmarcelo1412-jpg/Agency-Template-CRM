@@ -56,12 +56,6 @@ function AccessFields({
 
   return (
     <>
-      <label className="block text-sm font-medium text-ink-700">
-        Access role
-        <select value={role} onChange={(event) => onRoleChange(event.target.value as AccountRole)} className="mt-1.5 block w-full rounded-md border border-line bg-white px-3 py-2 text-sm">
-          {roles.map((item) => <option key={item} value={item}>{roleLabel(item, needsDepartment ? department : null)}</option>)}
-        </select>
-      </label>
       {needsDepartment && (
         <label className="block text-sm font-medium text-ink-700">
           Department
@@ -70,6 +64,12 @@ function AccessFields({
           </select>
         </label>
       )}
+      <label className="block text-sm font-medium text-ink-700">
+        Access role
+        <select value={role} onChange={(event) => onRoleChange(event.target.value as AccountRole)} className="mt-1.5 block w-full rounded-md border border-line bg-white px-3 py-2 text-sm">
+          {roles.map((item) => <option key={item} value={item}>{roleLabel(item, needsDepartment ? department : null)}</option>)}
+        </select>
+      </label>
       <label className="block text-sm font-medium text-ink-700">
         Reports to
         <select required value={selectedSupervisor} onChange={(event) => onReportsToChange(event.target.value)} className="mt-1.5 block w-full rounded-md border border-line bg-white px-3 py-2 text-sm" disabled={!options.length}>
