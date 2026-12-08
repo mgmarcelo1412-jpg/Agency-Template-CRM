@@ -15,11 +15,12 @@ import { LEAD_SOURCES, LEAD_STATUSES, LEAD_STATUS_TONE } from "@/lib/constants";
 import { formatShortDate } from "@/lib/dates";
 import { money, num, pct, safeDiv } from "@/lib/format";
 import { latestNoteBy } from "@/lib/metrics";
+import { leadScore, leadTemperature } from "@/lib/metrics";
 import { useCRM } from "@/lib/store";
 import type { Client, Lead, Opportunity } from "@/lib/types";
 
 function Leads() {
-  const { data, actions, canEditRecord } = useCRM();
+  const { data, actions, canEditRecord, today, leadScoreThresholds } = useCRM();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
   const [source, setSource] = useState("all");
@@ -58,6 +59,11 @@ function Leads() {
     setOwner("all");
     setScope("all");
   };
+  const topLeads = useMemo(() => data.leads
+    .filter((lead) => !["Converted", "Unqualified"].includes(lead.status))
+    .map((lead) => ({ lead, score: leadScore(lead, today) }))
+    .sort((a, b) => b.score - a.score || b.lead.createdAt.localeCompare(a.lead.createdAt))
+    .slice(0, 5), [data.leads, today]);
 
   const createDeal = (opp: Opportunity, newClient?: Client) => {
     if (newClient) actions.saveClient(newClient);
@@ -88,6 +94,17 @@ function Leads() {
           <Stat label="Converted" value={num(converted)} />
           <Stat label="Conversion rate" value={pct(safeDiv(converted, filtered.length))} />
         </div>
+      </Card>
+
+      <Card title="Top 5 leads today" description="Prioritized by engagement, estimated value, source, and recency." className="mb-4">
+        {topLeads.length ? <ol className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">{topLeads.map(({ lead, score }) => {
+          const temperature = leadTemperature(score, leadScoreThresholds.hot, leadScoreThresholds.warm);
+          return <li key={lead.id} className="min-w-0 rounded-md border border-line p-3">
+            <div className="flex items-center justify-between gap-2"><Badge tone={temperature === "Hot" ? "red" : temperature === "Warm" ? "amber" : "blue"}>{temperature} · {score}</Badge><span className="text-xs text-ink-400">{formatShortDate(lead.createdAt)}</span></div>
+            <button type="button" onClick={() => setEditing(lead)} className="mt-2 block max-w-full truncate text-left text-sm font-semibold text-ink hover:text-sales-700">{lead.name}</button>
+            <p className="mt-1 truncate text-xs text-ink-500">{lead.company || lead.source}</p>
+          </li>;
+        })}</ol> : <p className="text-sm text-ink-500">No active leads to prioritize yet.</p>}
       </Card>
 
       <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
@@ -139,6 +156,7 @@ function Leads() {
                 <th scope="col" className={th}>Lead</th>
                 <th scope="col" className={th}>Source</th>
                 <th scope="col" className={th}>Status</th>
+                <th scope="col" className={th}>Score</th>
                 <th scope="col" className={th}>Owner</th>
                 <th scope="col" className={th}>Campaign</th>
                 <th scope="col" className={th}>For client</th>
@@ -158,6 +176,7 @@ function Leads() {
                   </td>
                   <td className={`${td} whitespace-nowrap`}>{l.source}</td>
                   <td className={td}><Badge tone={LEAD_STATUS_TONE[l.status]}>{l.status}</Badge></td>
+                  {(() => { const temperature = leadTemperature(leadScore(l, today), leadScoreThresholds.hot, leadScoreThresholds.warm); return <td className={td}><Badge tone={temperature === "Hot" ? "red" : temperature === "Warm" ? "amber" : "blue"}>{temperature}</Badge></td>; })()}
                   <td className={td}><Owner id={l.ownerId} /></td>
                   <td className={td}>{l.campaignId ? <CampaignLink id={l.campaignId} /> : <span className="text-ink-400">None</span>}</td>
                   <td className={td}>{l.clientId ? <ClientLink id={l.clientId} /> : <span className="text-ink-500">Agency prospect</span>}</td>

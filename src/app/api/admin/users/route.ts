@@ -7,6 +7,53 @@ import type { AccountRole, Department } from "@/lib/types";
 const validUsername = /^[a-z0-9][a-z0-9._-]{1,30}$/;
 const roles: AccountRole[] = ["super_admin", "admin", "department_head", "employee"];
 const departments: Department[] = ["marketing", "sales", "finance"];
+const optionalText = (value: unknown, maxLength = 160) => {
+  const text = String(value ?? "").trim();
+  return text ? text.slice(0, maxLength) : null;
+};
+function parseAmount(value: unknown, label: string, maximum = Number.MAX_SAFE_INTEGER) {
+  if (value === undefined || value === null || value === "") return { value: null, error: null };
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > maximum) return { value: null, error: `${label} must be a valid non-negative number.` };
+  return { value: parsed, error: null };
+}
+function profileDetails(body: Record<string, unknown>, department: Department | null) {
+  const email = optionalText(body.email, 254)?.toLowerCase() ?? null;
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { values: null, error: "Enter a valid work email." };
+  const date = optionalText(body.startDate, 10);
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { values: null, error: "Enter the start date in YYYY-MM-DD format." };
+  const target = parseAmount(body.salesMonthlyTarget, "Monthly sales target");
+  const commission = parseAmount(body.salesCommissionRate, "Commission rate", 100);
+  const marketingLimit = parseAmount(body.marketingBudgetLimit, "Marketing budget limit");
+  const approvalLimit = parseAmount(body.financeApprovalLimit, "Finance approval limit");
+  const invalid = target.error || commission.error || marketingLimit.error || approvalLimit.error;
+  if (invalid) return { values: null, error: invalid };
+  const channels = Array.isArray(body.marketingChannels)
+    ? body.marketingChannels.map((item) => String(item).trim()).filter(Boolean).slice(0, 30)
+    : String(body.marketingChannels ?? "").split(",").map((item) => item.trim()).filter(Boolean).slice(0, 30);
+  return {
+    values: {
+      email,
+      phone: optionalText(body.phone, 40),
+      employee_id: optionalText(body.employeeId, 80),
+      photo_url: optionalText(body.photoUrl, 1000),
+      job_title: optionalText(body.jobTitle, 120),
+      start_date: date,
+      sales_monthly_target: department === "sales" ? target.value : null,
+      sales_commission_rate: department === "sales" && commission.value !== null ? commission.value / 100 : null,
+      sales_territory: department === "sales" ? optionalText(body.salesTerritory, 120) : null,
+      marketing_channels: department === "marketing" ? channels : [],
+      marketing_budget_limit: department === "marketing" ? marketingLimit.value : null,
+      finance_approval_limit: department === "finance" ? approvalLimit.value : null,
+      finance_cost_centre: department === "finance" ? optionalText(body.financeCostCentre, 120) : null,
+    },
+    error: null,
+  };
+}
+
+async function recordAudit(admin: ReturnType<typeof createSupabaseAdminClient>, actorId: string, targetId: string | null, eventType: string, details: Record<string, unknown> = {}) {
+  await admin.from("audit_log").insert({ actor_id: actorId, target_id: targetId, event_type: eventType, details });
+}
 
 async function requireAdmin() {
   const supabase = await createSupabaseServerClient();
@@ -45,7 +92,7 @@ export async function GET() {
   if ("error" in auth) return auth.error;
   const admin = createSupabaseAdminClient();
   const { data, error } = await admin.from("profiles")
-    .select("id, username, display_name, role, active, department, reports_to, team_member_id, created_at")
+    .select("id, username, display_name, role, active, department, reports_to, team_member_id, created_at, email, phone, employee_id, photo_url, job_title, start_date, sales_monthly_target, sales_commission_rate, sales_territory, marketing_channels, marketing_budget_limit, finance_approval_limit, finance_cost_centre, last_login_at")
     .order("created_at");
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ users: data, viewerRole: auth.profile.role, viewerId: auth.user.id });
@@ -61,6 +108,7 @@ export async function POST(request: Request) {
   const role = String(body?.role || "") as AccountRole;
   const department = body?.department ? String(body.department) as Department : null;
   const reportsToId = String(body?.reportsToId || "");
+  const details = profileDetails(body ?? {}, department);
   if (!validUsername.test(username) || !displayName || password.length < 12 || !roles.includes(role)) {
     return NextResponse.json({ error: "Enter a valid username, name, role, and password with at least 12 characters." }, { status: 400 });
   }
@@ -68,6 +116,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Only the Super Admin can create Admin accounts." }, { status: 403 });
   }
   if (department && !departments.includes(department)) return NextResponse.json({ error: "Choose a valid department." }, { status: 400 });
+  if (details.error) return NextResponse.json({ error: details.error }, { status: 400 });
 
   const admin = createSupabaseAdminClient();
   const assignment = await resolveAssignment(admin, role, department, reportsToId);
@@ -90,11 +139,13 @@ export async function POST(request: Request) {
     reports_to: reportsToId,
     active: true,
     team_member_id: created.user.id,
+    ...details.values,
   });
   if (profileError) {
     await admin.auth.admin.deleteUser(created.user.id);
     return NextResponse.json({ error: profileError.message }, { status: 500 });
   }
+  await recordAudit(admin, auth.user.id, created.user.id, "team.account_created", { role, department, username });
   return NextResponse.json({ ok: true, username });
 }
 
@@ -122,6 +173,7 @@ export async function PATCH(request: Request) {
     }
     const { error } = await admin.from("profiles").update({ active: body.active }).eq("id", id);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    await recordAudit(admin, auth.user.id, id, body.active ? "team.account_enabled" : "team.account_disabled");
     return NextResponse.json({ ok: true });
   }
 
@@ -132,6 +184,8 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "You do not have permission to assign that role." }, { status: 403 });
   }
   if (department && !departments.includes(department)) return NextResponse.json({ error: "Choose a valid department." }, { status: 400 });
+  const details = profileDetails(body ?? {}, department);
+  if (details.error) return NextResponse.json({ error: details.error }, { status: 400 });
   const assignment = await resolveAssignment(admin, role, department, reportsToId);
   if (assignment.error) return NextResponse.json({ error: assignment.error }, { status: 400 });
 
@@ -139,7 +193,9 @@ export async function PATCH(request: Request) {
     role,
     department: role === "admin" ? null : department,
     reports_to: reportsToId,
+    ...details.values,
   }).eq("id", id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  await recordAudit(admin, auth.user.id, id, "team.access_updated", { role, department, reportsToId });
   return NextResponse.json({ ok: true });
 }

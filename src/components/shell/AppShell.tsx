@@ -240,7 +240,7 @@ function SidebarContent({ pathname, onNavigate, themeMode, onSetTheme }: { pathn
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { hydrated, profileRole, profileDepartment } = useCRM();
+  const { hydrated, profileRole, profileDepartment, storageError } = useCRM();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [themeMode, setThemeMode] = useState<ThemeMode>("system");
@@ -310,6 +310,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (pathname === "/login" || pathname === "/setup-admin") return <>{children}</>;
 
   if (isSupabaseConfigured && (!hydrated || !profileRole || (pathname === "/team" && profileRole !== "admin" && profileRole !== "super_admin"))) {
+    if (hydrated && storageError && !profileRole) return <main className="grid min-h-screen place-items-center bg-ink-50 px-4"><section role="alert" className="max-w-lg rounded-xl border border-amber-200 bg-white p-6 shadow-sm"><h1 className="text-lg font-semibold text-ink">Workspace setup required</h1><p className="mt-2 text-sm text-ink-600">{storageError}</p></section></main>;
     return <div role="status" aria-live="polite" className="grid min-h-screen place-items-center bg-ink-50 text-sm text-ink-500">Loading secure workspace…</div>;
   }
 

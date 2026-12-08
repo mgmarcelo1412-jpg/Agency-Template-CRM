@@ -16,6 +16,67 @@ interface EmployeeAccount {
   department: Department | null;
   reports_to: string | null;
   created_at: string;
+  email: string | null;
+  phone: string | null;
+  employee_id: string | null;
+  photo_url: string | null;
+  job_title: string | null;
+  start_date: string | null;
+  sales_monthly_target: number | null;
+  sales_commission_rate: number | null;
+  sales_territory: string | null;
+  marketing_channels: string[];
+  marketing_budget_limit: number | null;
+  finance_approval_limit: number | null;
+  finance_cost_centre: string | null;
+  last_login_at: string | null;
+}
+
+type ProfileFields = {
+  email: string; phone: string; employeeId: string; photoUrl: string; jobTitle: string; startDate: string;
+  salesMonthlyTarget: string; salesCommissionRate: string; salesTerritory: string; marketingChannels: string;
+  marketingBudgetLimit: string; financeApprovalLimit: string; financeCostCentre: string;
+};
+const emptyProfileFields: ProfileFields = {
+  email: "", phone: "", employeeId: "", photoUrl: "", jobTitle: "", startDate: "",
+  salesMonthlyTarget: "", salesCommissionRate: "", salesTerritory: "", marketingChannels: "",
+  marketingBudgetLimit: "", financeApprovalLimit: "", financeCostCentre: "",
+};
+function fieldsFromUser(user: EmployeeAccount): ProfileFields {
+  return {
+    email: user.email ?? "", phone: user.phone ?? "", employeeId: user.employee_id ?? "", photoUrl: user.photo_url ?? "",
+    jobTitle: user.job_title ?? "", startDate: user.start_date ?? "", salesMonthlyTarget: user.sales_monthly_target?.toString() ?? "",
+    salesCommissionRate: user.sales_commission_rate === null ? "" : (user.sales_commission_rate * 100).toString(),
+    salesTerritory: user.sales_territory ?? "", marketingChannels: (user.marketing_channels ?? []).join(", "),
+    marketingBudgetLimit: user.marketing_budget_limit?.toString() ?? "", financeApprovalLimit: user.finance_approval_limit?.toString() ?? "",
+    financeCostCentre: user.finance_cost_centre ?? "",
+  };
+}
+
+function ProfileFieldsForm({ values, onChange, department }: { values: ProfileFields; onChange: (values: ProfileFields) => void; department: Department | null }) {
+  const inputClass = "mt-1 block w-full rounded-md border border-line bg-white px-3 py-2 text-sm";
+  const textField = (key: keyof ProfileFields, label: string, type = "text") => (
+    <label key={key} className="block text-sm font-medium text-ink-700">{label}
+      <input type={type} value={values[key]} onChange={(event) => onChange({ ...values, [key]: event.target.value })} className={inputClass} />
+    </label>
+  );
+  return <div className="space-y-4 border-t border-line pt-4">
+    <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">Employee profile</p>
+    <div className="grid gap-3 sm:grid-cols-2">
+      {textField("email", "Work email", "email")}{textField("phone", "Phone", "tel")}
+      {textField("employeeId", "Employee ID")}{textField("jobTitle", "Job title")}
+      {textField("photoUrl", "Photo URL", "url")}{textField("startDate", "Start date", "date")}
+    </div>
+    {department === "sales" && <div className="grid gap-3 sm:grid-cols-3">
+      {textField("salesMonthlyTarget", "Monthly target", "number")}{textField("salesCommissionRate", "Commission (%)", "number")}{textField("salesTerritory", "Territory")}
+    </div>}
+    {department === "marketing" && <div className="grid gap-3 sm:grid-cols-2">
+      {textField("marketingChannels", "Channels managed (comma separated)")}{textField("marketingBudgetLimit", "Campaign budget limit", "number")}
+    </div>}
+    {department === "finance" && <div className="grid gap-3 sm:grid-cols-2">
+      {textField("financeApprovalLimit", "Approval limit", "number")}{textField("financeCostCentre", "Cost centre")}
+    </div>}
+  </div>;
 }
 
 const DEPARTMENTS: Department[] = ["marketing", "sales", "finance"];
@@ -88,6 +149,7 @@ export default function TeamPage() {
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
+  const [profileFields, setProfileFields] = useState<ProfileFields>(emptyProfileFields);
   const [role, setRole] = useState<AccountRole>("employee");
   const [department, setDepartment] = useState<Department>("marketing");
   const [reportsToId, setReportsToId] = useState("");
@@ -95,6 +157,7 @@ export default function TeamPage() {
   const [editRole, setEditRole] = useState<AccountRole>("employee");
   const [editDepartment, setEditDepartment] = useState<Department>("marketing");
   const [editReportsToId, setEditReportsToId] = useState("");
+  const [editProfileFields, setEditProfileFields] = useState<ProfileFields>(emptyProfileFields);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -128,7 +191,7 @@ export default function TeamPage() {
       const response = await fetch("/api/admin/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, displayName, password, role, department: role === "admin" ? null : department, reportsToId: selectedCreateSupervisor }),
+        body: JSON.stringify({ username, displayName, password, role, department: role === "admin" ? null : department, reportsToId: selectedCreateSupervisor, ...profileFields }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not create the account.");
@@ -136,6 +199,7 @@ export default function TeamPage() {
       setUsername("");
       setDisplayName("");
       setPassword("");
+      setProfileFields(emptyProfileFields);
       await refreshUsers();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not create the account.");
@@ -154,7 +218,7 @@ export default function TeamPage() {
       const response = await fetch("/api/admin/users", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: editingUser.id, role: editRole, department: editRole === "admin" ? null : editDepartment, reportsToId: selectedEditSupervisor }),
+        body: JSON.stringify({ id: editingUser.id, role: editRole, department: editRole === "admin" ? null : editDepartment, reportsToId: selectedEditSupervisor, ...editProfileFields }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not update account access.");
@@ -191,6 +255,7 @@ export default function TeamPage() {
     setEditRole(user.role === "super_admin" ? "admin" : user.role);
     setEditDepartment(user.department ?? "marketing");
     setEditReportsToId(user.reports_to ?? "");
+    setEditProfileFields(fieldsFromUser(user));
     setError("");
   }
 
@@ -213,6 +278,7 @@ export default function TeamPage() {
             <label className="block text-sm font-medium text-ink-700">Username<input required minLength={2} maxLength={31} pattern="[A-Za-z0-9][A-Za-z0-9._-]*" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" className="mt-1.5 block w-full rounded-md border border-line px-3 py-2 text-sm" /></label>
             <label className="block text-sm font-medium text-ink-700">Initial password (12 characters minimum)<input required minLength={12} type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" className="mt-1.5 block w-full rounded-md border border-line px-3 py-2 text-sm" /></label>
             <AccessFields users={users} role={role} department={department} reportsToId={reportsToId} viewerRole={profileRole} onRoleChange={setRole} onDepartmentChange={setDepartment} onReportsToChange={setReportsToId} />
+            <ProfileFieldsForm values={profileFields} onChange={setProfileFields} department={role === "admin" ? null : department} />
             <button disabled={busy || !selectedCreateSupervisor} className="rounded-md bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50">{busy ? "Creating…" : "Create account"}</button>
           </form>
         </section>
@@ -227,7 +293,7 @@ export default function TeamPage() {
               return (
                 <div key={user.id} className="flex flex-wrap items-center gap-3 py-3">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-50 text-xs font-semibold text-violet-700">{user.display_name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span>
-                  <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-ink">{user.display_name}</p><p className="truncate text-xs text-ink-500">@{user.username} · {roleLabel(user.role, user.department)}</p><p className="truncate text-xs text-ink-400">{supervisor ? `Reports to ${supervisor.display_name}` : isManager ? "Workspace owner" : "Supervisor not assigned"}</p></div>
+                  <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-ink">{user.display_name}</p><p className="truncate text-xs text-ink-500">@{user.username} · {roleLabel(user.role, user.department)}</p>{user.job_title && <p className="truncate text-xs text-ink-500">{user.job_title}</p>}<p className="truncate text-xs text-ink-400">{supervisor ? `Reports to ${supervisor.display_name}` : isManager ? "Workspace owner" : "Supervisor not assigned"}{user.last_login_at ? ` · Last login ${new Date(user.last_login_at).toLocaleDateString()}` : " · Never signed in"}</p></div>
                   <span className={user.active ? "text-xs font-medium text-fin-700" : "text-xs font-medium text-ink-400"}>{user.active ? "Active" : "Disabled"}</span>
                   {canManageThisUser && <>
                     <button type="button" onClick={() => startEditing(user)} className="rounded border border-line px-2.5 py-1.5 text-xs font-medium text-ink-600 hover:bg-ink-50">Edit access</button>
@@ -244,6 +310,7 @@ export default function TeamPage() {
       <Modal open={Boolean(editingUser)} onClose={() => setEditingUser(null)} title="Edit account access" description={editingUser ? `Set role and reporting line for ${editingUser.display_name}.` : undefined}>
         {editingUser && <form onSubmit={updateAccess} className="space-y-4">
           <AccessFields users={users} role={editRole} department={editDepartment} reportsToId={editReportsToId} viewerRole={profileRole} excludeId={editingUser.id} onRoleChange={setEditRole} onDepartmentChange={setEditDepartment} onReportsToChange={setEditReportsToId} />
+          <ProfileFieldsForm values={editProfileFields} onChange={setEditProfileFields} department={editRole === "admin" ? null : editDepartment} />
           <div className="flex justify-end gap-2 border-t border-line pt-4"><Button onClick={() => setEditingUser(null)}>Cancel</Button><Button type="submit" variant="primary" disabled={busy || !selectedEditSupervisor}>{busy ? "Saving…" : "Save access"}</Button></div>
         </form>}
       </Modal>

@@ -11,7 +11,6 @@ import {
   LEAD_STATUSES,
   PRIORITIES,
   PROJECT_STATUSES,
-  STAGES,
 } from "@/lib/constants";
 import { addDays } from "@/lib/dates";
 import { useCRM } from "@/lib/store";
@@ -70,8 +69,8 @@ export function CampaignForm({
   onCancel: () => void;
   onDelete?: () => void;
 }) {
-  const { today, currentUserId } = useCRM();
-  const { values, errors, setErrors, bind } = useForm({
+  const { today, currentUserId, workspaceTemplates } = useCRM();
+  const { values, errors, setErrors, bind, set } = useForm({
     name: initial?.name ?? "",
     clientId: initial?.clientId ?? "",
     channel: initial?.channel ?? "Paid Search",
@@ -149,6 +148,7 @@ export function CampaignForm({
         <TextField label="End date" type="date" required error={errors.endDate} {...bind("endDate")} />
         <TextField label="Impressions" type="number" min="0" step="1" inputMode="numeric" error={errors.impressions} {...bind("impressions")} />
         <TextField label="Clicks" type="number" min="0" step="1" inputMode="numeric" error={errors.clicks} {...bind("clicks")} />
+        {workspaceTemplates.length > 0 && <SelectField label="Apply a team objective template" value="" onChange={(event) => { if (event.target.value) set("objective", workspaceTemplates[Number(event.target.value)] ?? ""); }}><option value="">Choose a template…</option>{workspaceTemplates.map((template, index) => <option key={`${index}-${template.slice(0, 12)}`} value={index}>{template.slice(0, 64) || `Template ${index + 1}`}</option>)}</SelectField>}
         <TextAreaField label="Objective" className="sm:col-span-2" {...bind("objective")} />
       </div>
       <FormActions onCancel={onCancel} submitLabel={initial ? "Save changes" : "Create campaign"} extra={<DeleteButton onDelete={onDelete} />} />
@@ -278,7 +278,7 @@ export function OpportunityForm({
   onCancel: () => void;
   onDelete?: () => void;
 }) {
-  const { today, currentUserId, data } = useCRM();
+  const { today, currentUserId, data, pipelineStages } = useCRM();
   const startClient = initial?.clientId ?? defaults?.clientId ?? (defaults?.newClientName ? NEW_CLIENT : "");
   const { values, errors, setErrors, bind } = useForm({
     name: initial?.name ?? defaults?.name ?? "",
@@ -368,7 +368,7 @@ export function OpportunityForm({
           </SelectField>
         )}
         <SelectField label="Stage" {...bind("stage")}>
-          {STAGES.map((s) => (
+          {pipelineStages.map((s) => (
             <option key={s}>{s}</option>
           ))}
         </SelectField>

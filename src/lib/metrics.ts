@@ -61,6 +61,19 @@ export function leadOutcomes(leads: Lead[]): Record<LeadStatus, number> {
   return out;
 }
 
+export function leadScore(lead: Lead, today: ISODate): number {
+  const statusPoints: Record<LeadStatus, number> = { New: 15, Contacted: 30, Qualified: 45, Nurturing: 20, Unqualified: 0, Converted: 0 };
+  const valuePoints = lead.estimatedValue >= 25000 ? 30 : lead.estimatedValue >= 10000 ? 20 : lead.estimatedValue >= 5000 ? 12 : 0;
+  const ageDays = Math.max(0, Math.floor((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${lead.createdAt}T12:00:00Z`)) / 86_400_000));
+  const recencyPoints = ageDays <= 3 ? 15 : ageDays <= 14 ? 8 : 0;
+  const sourcePoints = lead.source === "Referral" ? 10 : lead.source === "Website" ? 8 : 0;
+  return Math.min(100, statusPoints[lead.status] + valuePoints + recencyPoints + sourcePoints);
+}
+
+export function leadTemperature(score: number, hotThreshold = 70, warmThreshold = 40): "Hot" | "Warm" | "Cold" {
+  return score >= hotThreshold ? "Hot" : score >= warmThreshold ? "Warm" : "Cold";
+}
+
 export function campaignStats(campaign: Campaign, leads: Lead[], revenue: number): CampaignStats {
   const outcomes = leadOutcomes(leads);
   const converted = outcomes.Converted;
