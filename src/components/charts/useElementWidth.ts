@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 /** Measures an element's width and keeps it updated, so SVG charts can draw at real pixel size. */
-export function useElementWidth<T extends HTMLElement>(): [RefObject<T>, number] {
+export function useElementWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(0);
 
