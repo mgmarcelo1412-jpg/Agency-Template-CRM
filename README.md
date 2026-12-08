@@ -3,8 +3,8 @@
 A small-agency CRM that puts **Marketing, Sales and Finance in one workspace**, so a campaign, the leads it produced, the deal that followed and the invoice that got paid all live on the same client profile.
 
 - Next.js (App Router) + TypeScript + Tailwind CSS
-- No database, no API keys, no paid services, no external integrations
-- Realistic demo data, saved in the browser's `localStorage`
+- Works as a browser-local demo, or can use Supabase for shared data and employee logins
+- Realistic demo data, saved in `localStorage` until Supabase is configured
 - Charts are hand-written SVG/HTML, so there are no chart libraries to install
 - Demo records only. There is **no payment processing, no payment details are collected, and nothing is filed or sent**
 
@@ -55,7 +55,7 @@ npm run typecheck   # TypeScript check without building
 
 ### Starting over
 
-Use **Reset demo data** at the bottom of the sidebar. Or clear the site's `localStorage` entry named `northlight-crm:v1` in your browser's developer tools. Your changes never leave your browser, and a different browser or device starts with its own fresh demo data.
+Use **Reset demo data** at the bottom of the sidebar. In local demo mode, clear the site's `localStorage` entry named `northlight-crm:v1` in your browser's developer tools. With Supabase configured, CRM data is shared by signed-in employees.
 
 ## Deploy to Vercel
 
@@ -72,7 +72,7 @@ vercel          # preview deployment
 vercel --prod   # production deployment
 ```
 
-Because the app is a static front end that stores data in each visitor's browser, every visitor gets their own private copy of the demo. If you later want shared data between users, replace `src/lib/store.tsx` with calls to a real backend.
+Add the Supabase environment variables in Vercel project settings before deploying the connected version. Without them, the app stays in local demo mode.
 
 ## Project structure
 
@@ -111,3 +111,23 @@ src/
 
 - `next.config.mjs` sets `eslint.ignoreDuringBuilds` because the project does not ship an ESLint configuration. Add one if you want linting in CI.
 - The app uses the system font stack, so there are no font downloads and nothing to configure.
+
+## Supabase database and employee logins
+
+The CRM can use Supabase for a shared Postgres workspace and employee authentication. Without Supabase environment variables, it continues to use the local demo storage.
+
+### Connect a Supabase project
+
+1. Create a Supabase project on the Free plan.
+2. In Supabase SQL Editor, run supabase/migrations/202612070001_initial.sql.
+3. Copy .env.example to .env.local and fill in:
+   - NEXT_PUBLIC_SUPABASE_URL
+   - NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+   - SUPABASE_SERVICE_ROLE_KEY (server-only; never expose it in browser code)
+   - SUPABASE_BOOTSTRAP_SECRET (a one-time secret for setting up the first administrator)
+4. Restart the Next.js dev server and open /setup-admin. Create the first admin with a username and password.
+5. The admin can create employee accounts at Team access. Employees sign in with username and password; they do not need email addresses. Supabase Auth uses a private synthetic identifier behind the scenes, and no sign-in email is sent.
+
+The first signed-in user imports this browser's saved demo CRM data if the shared database is empty. Afterward, employees use the same shared workspace record in Postgres. The app keeps the existing local-storage demo behavior when Supabase is not configured.
+
+Supabase's Free plan currently includes 500 MB database storage and 50,000 monthly active users. Free projects may pause after a week of inactivity, so it is suitable for training and early use rather than a guaranteed always-on production service. See [Supabase pricing](https://supabase.com/pricing).

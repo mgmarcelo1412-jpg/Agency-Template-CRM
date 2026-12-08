@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AGENCY_NAME } from "@/lib/constants";
 import { cn } from "@/lib/format";
@@ -10,6 +10,8 @@ import { Icon, type IconName } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/Modal";
 import { Button, IconButton } from "@/components/ui/primitives";
 import { useLiveSimulator } from "@/lib/live/LiveSimulatorProvider";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 type Dept = "marketing" | "sales" | "finance" | "clients" | "none";
 
@@ -41,6 +43,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
     items: [
       { href: "/clients", label: "Clients", icon: "users", dept: "clients" },
       { href: "/reports", label: "Reports", icon: "chart", dept: "none" },
+      { href: "/team", label: "Team access", icon: "users", dept: "none" },
     ],
   },
 ];
@@ -99,9 +102,15 @@ function Brand() {
 type Theme = "light" | "dark";
 
 function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathname: string; onNavigate?: () => void; theme: Theme; onToggleTheme: () => void }) {
-  const { data, currentUserId, setCurrentUserId, resetDemo } = useCRM();
+  const { currentUser, resetDemo, storageError } = useCRM();
   const { enabled: liveDemoEnabled, setEnabled: setLiveDemoEnabled } = useLiveSimulator();
   const [confirmReset, setConfirmReset] = useState(false);
+  const router = useRouter();
+  const signOut = async () => {
+    if (isSupabaseConfigured) await createSupabaseBrowserClient().auth.signOut();
+    router.replace("/login");
+    router.refresh();
+  };
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
   return (
@@ -138,22 +147,12 @@ function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathna
         ))}
       </nav>
       <div className="space-y-3 border-t border-line px-4 py-4">
-        <div>
-          <label htmlFor="acting-as" className="mb-1 block text-xs font-medium text-ink-500">
-            Working as
-          </label>
-          <select
-            id="acting-as"
-            value={currentUserId}
-            onChange={(e) => setCurrentUserId(e.target.value)}
-            className="block w-full rounded-md border border-line bg-white px-2.5 py-1.5 text-sm text-ink"
-          >
-            {data.team.map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.name}
-              </option>
-            ))}
-          </select>
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="block text-xs text-ink-400">Signed in as</span>
+            <strong className="block truncate text-sm font-medium text-ink">{currentUser?.name ?? "Employee"}</strong>
+          </div>
+          <Button size="sm" variant="ghost" onClick={signOut}>Sign out</Button>
         </div>
         <Button size="sm" className="w-full" onClick={() => setConfirmReset(true)}>
           <Icon name="reset" className="h-3.5 w-3.5" />
@@ -176,7 +175,7 @@ function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathna
           <span className="text-ink-400">{liveDemoEnabled ? "Pause" : "Resume"}</span>
         </button>
         <p className="text-xs leading-snug text-ink-400">
-          {AGENCY_NAME} is a demo workspace. Everything is saved in this browser only.
+          {storageError ? "Database connection issue: " + storageError : isSupabaseConfigured ? "Shared workspace data is saved to Supabase." : AGENCY_NAME + " demo data is saved in this browser."}
         </p>
       </div>
       <ConfirmDialog
@@ -250,6 +249,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       document.body.style.overflow = previous;
     };
   }, [drawerOpen]);
+
+  if (pathname === "/login" || pathname === "/setup-admin") return <>{children}</>;
 
   return (
     <div className={cn("min-h-screen transition-[padding] duration-200", sidebarOpen ? "lg:pl-64" : "lg:pl-0")}>

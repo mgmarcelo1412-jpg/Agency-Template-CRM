@@ -26,6 +26,8 @@ import { createActions, type CRMActions } from "./actions";
 import { STORAGE_KEY } from "./constants";
 import { todayISO } from "./dates";
 import { buildSeed, emptyData } from "./seed";
+import { isSupabaseConfigured } from "./supabase/config";
+import { createSupabaseBrowserClient } from "./supabase/client";
 
 interface Lookups {
   userById: Map<ID, TeamMember>;
@@ -42,6 +44,7 @@ export interface CRMContextValue extends Lookups {
   data: CRMData;
   /** False until the browser's saved data (or the demo data) has been loaded. */
   hydrated: boolean;
+  storageError: string | null;
   today: ISODate;
   currentUserId: ID;
   currentUser: TeamMember | undefined;
@@ -65,6 +68,7 @@ function indexBy<T extends { id: ID }>(items: T[]): Map<ID, T> {
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<CRMData>(emptyData);
   const [hydrated, setHydrated] = useState(false);
+  const [storageError, setStorageError] = useState<string | null>(null);
   const [today, setToday] = useState<ISODate>("2000-01-01");
   const [currentUserId, setCurrentUserId] = useState<ID>("u_maya");
 
@@ -82,20 +86,78 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const t = todayISO();
     setToday(t);
-    let saved: Persisted | null = null;
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) saved = JSON.parse(raw) as Persisted;
-    } catch {
-      saved = null;
+    let cancelled = false;
+    let loadedUserId: string | null | undefined;
+    const supabase = isSupabaseConfigured ? createSupabaseBrowserClient() : null;
+    const loadLocal = (): Persisted | null => {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) as Persisted : null;
+      } catch {
+        return null;
+      }
+    };
+    const useLocal = () => {
+      const saved = loadLocal();
+      if (saved && saved.version === 1 && saved.data && Array.isArray(saved.data.clients)) {
+        setData({ ...emptyData(), ...saved.data });
+        if (saved.currentUserId) setCurrentUserId(saved.currentUserId);
+      } else {
+        setData(buildSeed(t));
+      }
+      setHydrated(true);
+    };
+
+    async function loadWorkspace() {
+      if (!isSupabaseConfigured) {
+        useLocal();
+        return;
+      }
+      try {
+        if (!supabase) return;
+        const { data: { user } } = await supabase.auth.getUser();
+        const userId = user?.id ?? null;
+        if (loadedUserId === userId) return;
+        loadedUserId = userId;
+        if (!user) {
+          if (!cancelled) {
+            setData(buildSeed(t));
+            setHydrated(true);
+          }
+          return;
+        }
+        const [{ data: record, error: dataError }, { data: profile }] = await Promise.all([
+          supabase.from("workspace_data").select("data").eq("id", "main").maybeSingle(),
+          supabase.from("profiles").select("team_member_id").eq("id", user.id).maybeSingle(),
+        ]);
+        if (dataError) throw dataError;
+        if (cancelled) return;
+        if (record?.data && Array.isArray(record.data.clients)) {
+          setData({ ...emptyData(), ...record.data });
+        } else {
+          const saved = loadLocal();
+          const initial = saved?.version === 1 && saved.data && Array.isArray(saved.data.clients)
+            ? { ...emptyData(), ...saved.data }
+            : buildSeed(t);
+          setData(initial);
+        }
+        if (profile?.team_member_id) setCurrentUserId(profile.team_member_id);
+        setHydrated(true);
+      } catch (error) {
+        if (cancelled) return;
+        setStorageError(error instanceof Error ? error.message : "Could not read the shared database.");
+        useLocal();
+      }
     }
-    if (saved && saved.version === 1 && saved.data && Array.isArray(saved.data.clients)) {
-      setData({ ...emptyData(), ...saved.data });
-      if (saved.currentUserId) setCurrentUserId(saved.currentUserId);
-    } else {
-      setData(buildSeed(t));
-    }
-    setHydrated(true);
+
+    void loadWorkspace();
+    const subscription = supabase?.auth.onAuthStateChange(() => {
+      window.setTimeout(() => { void loadWorkspace(); }, 0);
+    }).data.subscription;
+    return () => {
+      cancelled = true;
+      subscription?.unsubscribe();
+    };
   }, []);
 
   // Keep "today" fresh if the tab stays open past midnight.
@@ -104,15 +166,38 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => window.clearInterval(id);
   }, []);
 
-  // Save every change to the browser.
+  // Save changes to the shared database when configured; otherwise retain demo-local storage.
   useEffect(() => {
     if (!hydrated) return;
-    try {
-      const payload: Persisted = { version: 1, data, currentUserId };
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-    } catch {
-      // Storage can be full or blocked (private mode). The app keeps working in memory.
+    if (!isSupabaseConfigured) {
+      try {
+        const payload: Persisted = { version: 1, data, currentUserId };
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch {
+        // Storage can be full or blocked. The app keeps working in memory.
+      }
+      return;
     }
+    let cancelled = false;
+    const timeout = window.setTimeout(async () => {
+      try {
+        const supabase = createSupabaseBrowserClient();
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user || cancelled) return;
+        const { error } = await supabase.from("workspace_data").upsert(
+          { id: "main", data, updated_by: user.id, updated_at: new Date().toISOString() },
+          { onConflict: "id" },
+        );
+        if (error) throw error;
+        if (!cancelled) setStorageError(null);
+      } catch (error) {
+        if (!cancelled) setStorageError(error instanceof Error ? error.message : "Could not save to the shared database.");
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+    };
   }, [data, currentUserId, hydrated]);
 
   const value = useMemo<CRMContextValue>(() => {
@@ -120,6 +205,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return {
       data,
       hydrated,
+      storageError,
       today,
       currentUserId,
       currentUser: userById.get(currentUserId) ?? data.team[0],
@@ -140,7 +226,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       projectById: indexBy(data.projects),
       invoiceById: indexBy(data.invoices),
     };
-  }, [data, hydrated, today, currentUserId, actions]);
+  }, [data, hydrated, storageError, today, currentUserId, actions]);
 
   return <CRMContext.Provider value={value}>{children}</CRMContext.Provider>;
 }
