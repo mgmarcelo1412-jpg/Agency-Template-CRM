@@ -8,4 +8,3 @@ out
 work/
 .env.local
 .env.*.local
-.env*
