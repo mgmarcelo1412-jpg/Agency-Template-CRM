@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -28,6 +29,7 @@ import { createActions, type CRMActions } from "./actions";
 import { STORAGE_KEY } from "./constants";
 import { todayISO } from "./dates";
 import { emptyData } from "./emptyData";
+import { ALL_DEPARTMENTS, createExampleData } from "./exampleData";
 import { removeSampleData } from "./removeSampleData";
 import { roleLabel } from "./access";
 import { isSupabaseConfigured } from "./supabase/config";
@@ -54,6 +56,8 @@ export interface CRMContextValue extends Lookups {
   profileDepartment: Department | null;
   reportsToId: ID | null;
   profileDisplayName: string | null;
+  showExamples: boolean;
+  setShowExamples: (show: boolean) => void;
   today: ISODate;
   currentUserId: ID;
   currentUser: TeamMember | undefined;
@@ -139,6 +143,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [profileDepartment, setProfileDepartment] = useState<Department | null>(null);
   const [reportsToId, setReportsToId] = useState<ID | null>(null);
   const [profileDisplayName, setProfileDisplayName] = useState<string | null>(null);
+  const [showExamples, setShowExamplesState] = useState(true);
+  const [examplesPreferenceReady, setExamplesPreferenceReady] = useState(false);
   const [today, setToday] = useState<ISODate>("2000-01-01");
   const [currentUserId, setCurrentUserId] = useState<ID>("");
 
@@ -152,7 +158,42 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const data = useMemo(() => mergeWorkspaces([ownData, ...reportedData]), [ownData, reportedData]);
+  const examplesStorageKey = `${STORAGE_KEY}:examples:${currentUserId || "local"}`;
+  useEffect(() => {
+    if (!hydrated) {
+      setExamplesPreferenceReady(false);
+      return;
+    }
+    try {
+      const saved = window.localStorage.getItem(examplesStorageKey);
+      setShowExamplesState(saved === null ? true : saved === "true");
+    } catch {
+      setShowExamplesState(true);
+    }
+    setExamplesPreferenceReady(true);
+  }, [examplesStorageKey, hydrated]);
+
+  const setShowExamples = useCallback((show: boolean) => {
+    setShowExamplesState(show);
+    setExamplesPreferenceReady(true);
+    try {
+      window.localStorage.setItem(examplesStorageKey, String(show));
+    } catch {
+      // The setting still applies for this session if browser storage is unavailable.
+    }
+  }, [examplesStorageKey]);
+
+  const examples = useMemo(
+    () => {
+      if (!examplesPreferenceReady || !showExamples) return emptyData();
+      const visibleDepartments = !profileRole || profileRole === "super_admin" || profileRole === "admin"
+        ? ALL_DEPARTMENTS
+        : profileDepartment ? [profileDepartment] : [];
+      return createExampleData(today, currentUserId, visibleDepartments);
+    },
+    [examplesPreferenceReady, showExamples, today, currentUserId, profileRole, profileDepartment],
+  );
+  const data = useMemo(() => mergeWorkspaces([ownData, ...reportedData, examples]), [ownData, reportedData, examples]);
   const canEditRecord = useMemo(() => {
     const ownIds = new Map<keyof CRMData, Set<ID>>();
     for (const collection of MERGE_COLLECTIONS) {
@@ -334,6 +375,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       profileDepartment,
       reportsToId,
       profileDisplayName,
+      showExamples,
+      setShowExamples,
       today,
       currentUserId,
       currentUser: userById.get(currentUserId) ?? ownData.team[0],
@@ -349,7 +392,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       projectById: indexBy(data.projects),
       invoiceById: indexBy(data.invoices),
     };
-  }, [data, ownData, hydrated, storageError, profileRole, profileDepartment, reportsToId, profileDisplayName, today, currentUserId, canEditRecord, actions]);
+  }, [data, ownData, hydrated, storageError, profileRole, profileDepartment, reportsToId, profileDisplayName, showExamples, setShowExamples, today, currentUserId, canEditRecord, actions]);
 
   return <CRMContext.Provider value={value}>{children}</CRMContext.Provider>;
 }

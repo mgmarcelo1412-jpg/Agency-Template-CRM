@@ -628,7 +628,7 @@ export function TaskForm({
         </SelectField>
         <SelectField label="Deal" {...bind("opportunityId")}>
           <option value="">No deal</option>
-          {data.opportunities.map((o) => (
+          {data.opportunities.filter((opportunity) => !opportunity.isExample).map((o) => (
             <option key={o.id} value={o.id}>
               {o.name}
             </option>

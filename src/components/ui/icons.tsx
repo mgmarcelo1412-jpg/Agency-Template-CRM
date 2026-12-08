@@ -4,7 +4,7 @@ export type IconName =
   | "dashboard" | "megaphone" | "funnel" | "receipt" | "users" | "chart" | "tasks" | "plus"
   | "search" | "menu" | "close" | "chevronRight" | "chevronLeft" | "calendar" | "trash" | "edit"
   | "phone" | "mail" | "note" | "clock" | "check" | "alert" | "reset" | "download" | "briefcase"
-  | "user" | "tag" | "sun" | "moon" | "monitor" | "chevronDown";
+  | "user" | "tag" | "sun" | "moon" | "monitor" | "chevronDown" | "settings";
   
 
 const PATHS: Record<IconName, ReactNode> = {
@@ -39,6 +39,7 @@ const PATHS: Record<IconName, ReactNode> = {
   moon: (<path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5z" />),
   monitor: (<><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8 21h8M12 17v4" /></>),
   chevronDown: (<path d="m6 9 6 6 6-6" />),
+  settings: (<><path d="M4 6h6m4 0h6M4 12h2m4 0h10M4 18h10m4 0h2" /><circle cx="12" cy="6" r="2" /><circle cx="8" cy="12" r="2" /><circle cx="16" cy="18" r="2" /></>),
 };
 
 export function Icon({ name, className = "h-5 w-5" }: { name: IconName; className?: string }) {
