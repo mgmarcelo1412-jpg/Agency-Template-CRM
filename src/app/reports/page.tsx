@@ -26,10 +26,11 @@ import {
 import { useCRM } from "@/lib/store";
 
 function Reports() {
-  const { data, today, clientById } = useCRM();
+  const { data, today, clientById, profileRole, profileDepartment } = useCRM();
+  const canSeeFinance = profileRole === "super_admin" || profileRole === "admin" || profileDepartment === "finance";
   const [months, setMonths] = useState(6);
 
-  const series = useMemo(() => monthlyFinance(data, today, months), [data, today, months]);
+  const series = useMemo(() => canSeeFinance ? monthlyFinance(data, today, months) : [], [data, today, months, canSeeFinance]);
   const revenue = series.reduce((s, p) => s + p.revenue, 0);
   const expenses = series.reduce((s, p) => s + p.expenses, 0);
   const net = revenue - expenses;
@@ -113,14 +114,14 @@ function Reports() {
     <>
       <PageHeader
         title="Reports"
-        description="How marketing, sales and finance are performing together. All numbers come from the records in this workspace."
+        description={canSeeFinance ? "How marketing, sales and finance are performing together. All numbers come from the records in this workspace." : "Marketing and sales performance for records in your reporting scope."}
         actions={<FilterSelect label="Time range" value={String(months)} onChange={(e) => setMonths(Number(e.target.value))} className="w-44">
           <option value="6">Last 6 months</option>
           <option value="12">Last 12 months</option>
         </FilterSelect>}
       />
 
-      <Card className="mb-4">
+      {canSeeFinance && <><Card className="mb-4">
         <div className="grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4">
           <Stat label="Revenue" value={money(revenue)} sub={`Paid, last ${months} months`} />
           <Stat label="Expenses" value={money(expenses)} />
@@ -139,6 +140,7 @@ function Reports() {
           ]}
         />
       </Card>
+      </>}
 
       <div className="mb-4 grid gap-4 lg:grid-cols-2">
         <Card title="Deals by stage" description={closed > 0 ? `${pct(safeDiv(won?.count ?? 0, closed), 0)} of closed deals were won` : undefined}>
@@ -204,7 +206,7 @@ function Reports() {
         </TableShell>
       </Card>
 
-      <Card title="Revenue by client" description="Paid and outstanding invoices, all time" className="mt-4" bodyClassName="p-0 sm:p-0">
+      {canSeeFinance && <Card title="Revenue by client" description="Paid and outstanding invoices, all time" className="mt-4" bodyClassName="p-0 sm:p-0">
         <TableShell label="Revenue by client" className="rounded-none border-0">
           <table className="min-w-full divide-y divide-line">
             <thead className="bg-ink-50/60">
@@ -230,14 +232,13 @@ function Reports() {
             </tbody>
           </table>
         </TableShell>
-      </Card>
+      </Card>}
 
       <Card title="Export data" description="Download plain CSV files of the records in this workspace. Nothing leaves your browser." className="mt-4">
         <div className="flex flex-wrap gap-2">
           <Button onClick={exportCampaigns}><Icon name="download" className="h-4 w-4" />Campaigns</Button>
           <Button onClick={exportLeads}><Icon name="download" className="h-4 w-4" />Leads</Button>
-          <Button onClick={exportInvoices}><Icon name="download" className="h-4 w-4" />Invoices</Button>
-          <Button onClick={exportExpenses}><Icon name="download" className="h-4 w-4" />Expenses</Button>
+          {canSeeFinance && <><Button onClick={exportInvoices}><Icon name="download" className="h-4 w-4" />Invoices</Button><Button onClick={exportExpenses}><Icon name="download" className="h-4 w-4" />Expenses</Button></>}
         </div>
       </Card>
     </>

@@ -16,7 +16,8 @@ import { clientRollup } from "@/lib/metrics";
 import { useCRM } from "@/lib/store";
 
 function Clients() {
-  const { data, actions } = useCRM();
+  const { data, actions, profileRole, profileDepartment } = useCRM();
+  const canSeeFinance = profileRole === "super_admin" || profileRole === "admin" || profileDepartment === "finance";
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
   const [owner, setOwner] = useState("all");
@@ -31,8 +32,8 @@ function Clients() {
         if (owner !== "all" && client.ownerId !== owner) return false;
         return !term || `${client.name} ${client.industry} ${client.city}`.toLowerCase().includes(term);
       })
-      .sort((a, b) => b.roll.paidRevenue - a.roll.paidRevenue || a.client.name.localeCompare(b.client.name));
-  }, [rows, q, status, owner]);
+      .sort((a, b) => (canSeeFinance ? b.roll.paidRevenue - a.roll.paidRevenue : b.roll.openPipeline - a.roll.openPipeline) || a.client.name.localeCompare(b.client.name));
+  }, [rows, q, status, owner, canSeeFinance]);
 
   const filtersActive = q !== "" || status !== "all" || owner !== "all";
   const clearFilters = () => {
@@ -88,9 +89,7 @@ function Clients() {
                 <th scope="col" className={th}>Client</th>
                 <th scope="col" className={th}>Status</th>
                 <th scope="col" className={th}>Account owner</th>
-                <th scope="col" className={thRight}>Retainer</th>
-                <th scope="col" className={thRight}>Paid revenue</th>
-                <th scope="col" className={thRight}>Outstanding</th>
+                {canSeeFinance && <><th scope="col" className={thRight}>Retainer</th><th scope="col" className={thRight}>Paid revenue</th><th scope="col" className={thRight}>Outstanding</th></>}
                 <th scope="col" className={thRight}>Open pipeline</th>
                 <th scope="col" className={thRight}>Open tasks</th>
               </tr>
@@ -106,9 +105,7 @@ function Clients() {
                   </td>
                   <td className={td}><Badge tone={CLIENT_STATUS_TONE[client.status]}>{client.status}</Badge></td>
                   <td className={td}><Owner id={client.ownerId} /></td>
-                  <td className={tdRight}>{client.retainer ? `${money(client.retainer)}/mo` : "Project-based"}</td>
-                  <td className={tdRight}>{money(roll.paidRevenue)}</td>
-                  <td className={tdRight}>{roll.outstanding ? money(roll.outstanding) : "—"}</td>
+                  {canSeeFinance && <><td className={tdRight}>{client.retainer ? `${money(client.retainer)}/mo` : "Project-based"}</td><td className={tdRight}>{money(roll.paidRevenue)}</td><td className={tdRight}>{roll.outstanding ? money(roll.outstanding) : "—"}</td></>}
                   <td className={tdRight}>{roll.openPipeline ? money(roll.openPipeline) : "—"}</td>
                   <td className={tdRight}>{roll.openTasks || "—"}</td>
                 </tr>

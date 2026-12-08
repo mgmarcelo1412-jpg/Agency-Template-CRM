@@ -25,7 +25,8 @@ import type { Contact, Project, Task } from "@/lib/types";
 
 function ClientProfile() {
   const params = useParams<{ id: string }>();
-  const { data, today, actions, clientById, canEditRecord } = useCRM();
+  const { data, today, actions, clientById, canEditRecord, profileRole, profileDepartment } = useCRM();
+  const canSeeFinance = profileRole === "super_admin" || profileRole === "admin" || profileDepartment === "finance";
   const client = clientById.get(params.id);
   const canEditClient = client ? canEditRecord("clients", client.id) : false;
 
@@ -90,10 +91,9 @@ function ClientProfile() {
 
       <Card className="mb-4">
         <div className="grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4">
-          <Stat label="Paid revenue" value={money(roll.paidRevenue)} sub={`${money(roll.invoiced)} invoiced`} />
-          <Stat label="Outstanding" value={money(roll.outstanding)} />
+          {canSeeFinance && <><Stat label="Paid revenue" value={money(roll.paidRevenue)} sub={`${money(roll.invoiced)} invoiced`} /><Stat label="Outstanding" value={money(roll.outstanding)} /></>}
           <Stat label="Open pipeline" value={money(roll.openPipeline)} sub={`${money(roll.wonValue)} won`} />
-          <Stat label="Monthly retainer" value={client.retainer ? money(client.retainer) : "None"} sub={client.retainer ? undefined : "Project-based"} />
+          {canSeeFinance && <Stat label="Monthly retainer" value={client.retainer ? money(client.retainer) : "None"} sub={client.retainer ? undefined : "Project-based"} />}
         </div>
       </Card>
 
@@ -160,7 +160,7 @@ function ClientProfile() {
             )}
           </Card>
 
-          <Card title={`Invoices (${invoices.length})`} bodyClassName="p-0 sm:p-0" action={<Link href="/finance/invoices" className="text-xs font-medium text-ink-500 hover:text-ink">Finance</Link>}>
+          {canSeeFinance && <Card title={`Invoices (${invoices.length})`} bodyClassName="p-0 sm:p-0" action={<Link href="/finance/invoices" className="text-xs font-medium text-ink-500 hover:text-ink">Finance</Link>}>
             {invoices.length === 0 ? (
               <EmptyState compact icon="receipt" title="No invoices yet" />
             ) : (
@@ -182,7 +182,7 @@ function ClientProfile() {
                 })}
               </ul>
             )}
-          </Card>
+          </Card>}
 
           <Card
             title={`Projects (${projects.length})`}
@@ -199,7 +199,7 @@ function ClientProfile() {
                     <li key={p.id} className="flex items-start justify-between gap-3 px-4 py-3 text-sm sm:px-5">
                       <div className="min-w-0">
                         <p className="break-words font-medium text-ink">{p.name}</p>
-                        <p className="text-xs text-ink-500">{formatShortDate(p.startDate)} to {formatShortDate(p.endDate)} · {money(spent)} spent of {money(p.budget)}</p>
+                        <p className="text-xs text-ink-500">{formatShortDate(p.startDate)} to {formatShortDate(p.endDate)}{canSeeFinance ? ` · ${money(spent)} spent of ${money(p.budget)}` : ""}</p>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
                         <Badge tone={p.status === "Active" ? "green" : p.status === "Planned" ? "slate" : "neutral"}>{p.status}</Badge>

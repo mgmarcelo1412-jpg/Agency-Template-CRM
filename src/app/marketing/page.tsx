@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Donut } from "@/components/charts/Donut";
 import { HBars } from "@/components/charts/HBars";
-import { CampaignForm } from "@/components/features/forms";
+import { CampaignForm, LeadForm } from "@/components/features/forms";
 import { FilterSelect, SearchInput } from "@/components/ui/fields";
 import { Hydrated } from "@/components/ui/Hydrated";
 import { Icon } from "@/components/ui/icons";
@@ -19,13 +19,14 @@ import { leadOutcomes, leadsByCampaign, spendByChannel } from "@/lib/metrics";
 import { useCRM } from "@/lib/store";
 
 function Marketing() {
-  const { data, actions, clientById } = useCRM();
+  const { data, actions, clientById, today } = useCRM();
   const [q, setQ] = useState("");
   const [channel, setChannel] = useState("all");
   const [status, setStatus] = useState("all");
   const [client, setClient] = useState("all");
   const [owner, setOwner] = useState("all");
   const [creating, setCreating] = useState(false);
+  const [creatingLead, setCreatingLead] = useState(false);
 
   const leadMap = useMemo(() => leadsByCampaign(data.leads), [data.leads]);
 
@@ -63,6 +64,7 @@ function Marketing() {
   }, [filtered, leadMap]);
 
   const outcomes = useMemo(() => leadOutcomes(totals.leads), [totals.leads]);
+  const schedule = useMemo(() => filtered.filter((campaign) => campaign.endDate >= today && ["Planned", "Active"].includes(campaign.status)).sort((a, b) => a.startDate.localeCompare(b.startDate)).slice(0, 6), [filtered, today]);
   const channels = useMemo(() => spendByChannel(filtered), [filtered]);
   const filtersActive = q !== "" || channel !== "all" || status !== "all" || client !== "all" || owner !== "all";
   const clearFilters = () => {
@@ -78,12 +80,7 @@ function Marketing() {
       <PageHeader
         title="Marketing"
         description="Campaigns, spend and the leads they bring in. Totals below follow your filters."
-        actions={
-          <Button variant="primary" onClick={() => setCreating(true)}>
-            <Icon name="plus" className="h-4 w-4" />
-            New campaign
-          </Button>
-        }
+        actions={<div className="flex flex-wrap gap-2"><Button onClick={() => setCreatingLead(true)}><Icon name="plus" className="h-4 w-4" />Capture lead</Button><Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" className="h-4 w-4" />New campaign</Button></div>}
       />
 
       <Card className="mb-4">
@@ -95,6 +92,10 @@ function Marketing() {
           <Stat label="Leads" value={num(totals.leads.length)} sub={`${money(totals.cpl)} per lead`} />
           <Stat label="Conversion rate" value={pct(totals.conversion)} sub="Leads that converted" />
         </div>
+      </Card>
+
+      <Card title="Campaign calendar" description="Upcoming and active campaign dates." className="mb-4">
+        {schedule.length ? <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{schedule.map((campaign) => <li key={campaign.id} className="flex items-start justify-between gap-3 rounded-md border border-line p-3"><div className="min-w-0"><Link href={`/marketing/${campaign.id}`} className="block truncate text-sm font-medium text-ink hover:text-mkt-700 hover:underline">{campaign.name}</Link><p className="mt-1 text-xs text-ink-500">{formatShortDate(campaign.startDate)} – {formatShortDate(campaign.endDate)}</p></div><Badge tone={CAMPAIGN_STATUS_TONE[campaign.status]}>{campaign.status}</Badge></li>)}</ul> : <p className="text-sm text-ink-500">No upcoming campaigns match these filters.</p>}
       </Card>
 
       <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
@@ -236,6 +237,9 @@ function Marketing() {
             }}
           />
         )}
+      </Modal>
+      <Modal open={creatingLead} onClose={() => setCreatingLead(false)} title="Capture a lead" size="lg">
+        {creatingLead && <LeadForm onCancel={() => setCreatingLead(false)} onSave={(lead, note) => { actions.saveLead(lead, note); setCreatingLead(false); }} />}
       </Modal>
     </>
   );
