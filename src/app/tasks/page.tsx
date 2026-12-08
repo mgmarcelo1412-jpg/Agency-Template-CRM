@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { TaskForm } from "@/components/features/forms";
 import { TaskList } from "@/components/features/shared";
 import { FilterSelect, SearchInput } from "@/components/ui/fields";
@@ -22,6 +22,12 @@ function Tasks() {
   const [owner, setOwner] = useState<string>("all");
   const [editing, setEditing] = useState<Task | "new" | null>(null);
   const [deleting, setDeleting] = useState<Task | null>(null);
+
+  useEffect(() => {
+    const openCreate = () => setEditing("new");
+    window.addEventListener("northlight:create-task", openCreate);
+    return () => window.removeEventListener("northlight:create-task", openCreate);
+  }, []);
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -151,3 +157,6 @@ export default function TasksPage() {
     </Hydrated>
   );
 }
+
+
+\n

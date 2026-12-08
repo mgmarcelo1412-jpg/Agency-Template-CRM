@@ -11,6 +11,7 @@ import { IconButton } from "@/components/ui/primitives";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { canAccessPath, roleLabel } from "@/lib/access";
+import { CommandPalette } from "@/components/shell/CommandPalette";
 
 type Dept = "marketing" | "sales" | "finance" | "clients" | "none";
 
@@ -42,6 +43,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
     items: [
       { href: "/clients", label: "Clients", icon: "users", dept: "clients" },
       { href: "/reports", label: "Reports", icon: "chart", dept: "none" },
+      { href: "/approvals", label: "Approvals", icon: "tasks", dept: "none" },
       { href: "/team", label: "Team access", icon: "users", dept: "none" },
       { href: "/settings", label: "Settings", icon: "settings", dept: "none" },
     ],
@@ -315,6 +317,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
+    <>
+      <CommandPalette />
     <div className={cn("min-h-screen transition-[padding] duration-200", sidebarOpen ? "lg:pl-64" : "lg:pl-0")}>
       <aside id="desktop-sidebar" className={cn("fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-line bg-white lg:block", !sidebarOpen && "lg:hidden")}>
         <SidebarContent pathname={pathname} themeMode={themeMode} onSetTheme={setThemePreference} />
@@ -374,5 +378,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </main>
     </div>
+    </>
   );
 }
+
+
+
+
+
+\n

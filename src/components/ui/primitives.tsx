@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from "react";
+import { useEffect, useState, type ButtonHTMLAttributes, type ComponentProps, type ReactNode } from "react";
 import type { Tone } from "@/lib/constants";
 import type { AvatarTone, ID } from "@/lib/types";
 import { cn } from "@/lib/format";
@@ -224,26 +224,35 @@ export function EmptyState({
 
 /* --------------------------------------------------------------------- Stats */
 
-export function Stat({
-  label,
-  value,
-  sub,
-  valueClassName,
-}: {
-  label: string;
-  value: ReactNode;
-  sub?: ReactNode;
-  valueClassName?: string;
-}) {
-  return (
-    <div className="min-w-0">
-      <p className="text-xs font-medium text-ink-500">{label}</p>
-      <p className={cn("mt-1 truncate text-2xl font-semibold tabular-nums text-ink", valueClassName)}>{value}</p>
-      {sub && <p className="mt-0.5 text-xs text-ink-500">{sub}</p>}
-    </div>
-  );
+export function Stat({ label, value, sub, valueClassName }: { label: string; value: ReactNode; sub?: ReactNode; valueClassName?: string }) {
+  const text = typeof value === "string" || typeof value === "number" ? String(value) : "";
+  const match = text.match(/^([^\d−-]*)(-?\d[\d,]*(?:\.\d+)?)(.*)$/);
+  const target = match ? Number(match[2].replaceAll(",", "")) : null;
+  const [shown, setShown] = useState(text);
+  useEffect(() => {
+    if (target === null || !Number.isFinite(target)) { setShown(text); return; }
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) { setShown(text); return; }
+    const start = performance.now();
+    const duration = 550;
+    let frame = 0;
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const valueNow = target * eased;
+      const decimals = match?.[2].includes(".") ? match[2].split(".")[1].length : 0;
+      const formatted = new Intl.NumberFormat(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(valueNow);
+      setShown(`${match?.[1] ?? ""}${formatted}${match?.[3] ?? ""}`);
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [text, target]);
+  return <div className="min-w-0"><p className="text-xs font-medium text-ink-500">{label}</p><p className={cn("mt-1 truncate text-2xl font-semibold tabular-nums text-ink", valueClassName)}>{target === null ? value : shown}</p>{sub && <p className="mt-0.5 text-xs text-ink-500">{sub}</p>}</div>;
 }
 
 export function VisuallyHidden({ children }: { children: ReactNode }) {
   return <span className="sr-only">{children}</span>;
 }
+
+\n

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { OpportunityForm } from "@/components/features/forms";
 import { SalesNav } from "@/components/features/navs";
 import { CampaignLink, ClientLink, NotesPanel } from "@/components/features/shared";
@@ -79,6 +79,12 @@ function Pipeline() {
   const [editing, setEditing] = useState<Opportunity | "new" | null>(null);
   const [deleting, setDeleting] = useState<Opportunity | null>(null);
   const [overStage, setOverStage] = useState<Stage | null>(null);
+
+  useEffect(() => {
+    const openCreate = () => setEditing("new");
+    window.addEventListener("northlight:create-deal", openCreate);
+    return () => window.removeEventListener("northlight:create-deal", openCreate);
+  }, []);
 
   const { clientById } = useCRM();
   const filtered = useMemo(() => {
@@ -281,3 +287,6 @@ export default function SalesPage() {
   );
 }
 
+
+
+\n

@@ -8,7 +8,7 @@ const DEPARTMENT_PATHS: Array<{ prefix: string; department: Department }> = [
 
 export function canAccessPath(role: AccountRole, department: Department | null, pathname: string): boolean {
   if (role === "super_admin" || role === "admin") return true;
-  if (pathname === "/" || pathname === "/tasks" || pathname.startsWith("/tasks/") || pathname === "/clients" || pathname.startsWith("/clients/") || pathname === "/reports" || pathname === "/settings" || pathname.startsWith("/settings/")) return true;
+  if (pathname === "/" || pathname === "/tasks" || pathname.startsWith("/tasks/") || pathname === "/clients" || pathname.startsWith("/clients/") || pathname === "/reports" || pathname === "/approvals" || pathname === "/settings" || pathname.startsWith("/settings/")) return true;
   const restricted = DEPARTMENT_PATHS.find(({ prefix }) => pathname === prefix || pathname.startsWith(`${prefix}/`));
   return Boolean(restricted && department === restricted.department);
 }
@@ -18,3 +18,5 @@ export function roleLabel(role: AccountRole, department: Department | null): str
   if (role === "employee") return `${department ? department[0].toUpperCase() + department.slice(1) : "Unassigned"} Employee`;
   return role === "super_admin" ? "Super Admin" : "Admin";
 }
+
+\n
