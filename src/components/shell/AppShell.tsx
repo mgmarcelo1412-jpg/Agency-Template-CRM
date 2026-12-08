@@ -141,8 +141,8 @@ function SidebarContent({ pathname, onNavigate, themeMode, onSetTheme }: { pathn
   }, [accountMenuOpen]);
 
   return (
-    <div className="flex h-full flex-col">
-      <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-4 pt-5 lg:pt-7">
+    <div className="flex h-full min-h-0 flex-col">
+      <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 pt-5 lg:pt-7">
         {NAV.map((section) => {
           const items = section.items.filter((item) =>
             !isSupabaseConfigured || (profileRole ? canAccessPath(profileRole, profileDepartment, item.href) : item.href === "/"),
@@ -182,7 +182,7 @@ function SidebarContent({ pathname, onNavigate, themeMode, onSetTheme }: { pathn
       <div className="shrink-0 border-t border-line p-3">
         <div className="relative" ref={accountMenuRef}>
           {accountMenuOpen && (
-            <div role="dialog" aria-label="Account options" className="absolute bottom-full left-0 z-50 mb-2 max-h-[min(70vh,28rem)] w-full overflow-y-auto rounded-xl border border-line bg-white p-3 shadow-xl dark:bg-ink-900">
+            <div role="dialog" aria-label="Account options" className="absolute bottom-full left-0 z-50 mb-2 max-h-[min(70dvh,28rem)] w-full overflow-y-auto rounded-xl border border-line bg-white p-3 shadow-xl dark:bg-ink-900">
               <p className="px-1 pb-2 text-xs font-semibold uppercase tracking-wide text-ink-400">Appearance</p>
               <div role="group" aria-label="Choose appearance" className="grid grid-cols-3 gap-1 rounded-lg bg-ink-50 p-1 dark:bg-ink-800">
                 {([
@@ -348,9 +348,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             role="dialog"
             aria-modal="true"
             aria-label="Menu"
-            className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-white shadow-xl"
+            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl"
           >
-            <div className="flex h-12 items-center justify-end border-b border-line px-3">
+            <div className="flex h-12 shrink-0 items-center justify-end border-b border-line px-3">
               <button
                 ref={closeRef}
                 type="button"
@@ -361,7 +361,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Icon name="close" className="h-4 w-4" />
               </button>
             </div>
-          <SidebarContent pathname={pathname} onNavigate={() => setDrawerOpen(false)} themeMode={themeMode} onSetTheme={setThemePreference} />
+            <div className="min-h-0 flex-1">
+              <SidebarContent pathname={pathname} onNavigate={() => setDrawerOpen(false)} themeMode={themeMode} onSetTheme={setThemePreference} />
+            </div>
           </div>
         </div>
       )}
