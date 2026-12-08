@@ -150,7 +150,11 @@ function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathna
           );
         })}
       </nav>
-      <div className="space-y-3 border-t border-line px-4 py-4">
+      <div className="shrink-0 space-y-2 border-t border-line px-4 py-3">
+        <Button size="sm" variant="ghost" className="w-full justify-start" onClick={onToggleTheme} aria-pressed={theme === "dark"}>
+          <Icon name={theme === "dark" ? "sun" : "moon"} className="h-3.5 w-3.5" />
+          {theme === "dark" ? "Use light mode" : "Use dark mode"}
+        </Button>
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <span className="block text-xs text-ink-400">Signed in as</span>
@@ -159,10 +163,6 @@ function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathna
           </div>
           <Button size="sm" variant="ghost" onClick={signOut}>Sign out</Button>
         </div>
-        <Button size="sm" variant="ghost" className="w-full justify-start" onClick={onToggleTheme} aria-pressed={theme === "dark"}>
-          <Icon name={theme === "dark" ? "sun" : "moon"} className="h-3.5 w-3.5" />
-          {theme === "dark" ? "Use light mode" : "Use dark mode"}
-        </Button>
         <p className="text-xs leading-snug text-ink-400">
           {storageError ? "Database connection issue: " + storageError : isSupabaseConfigured ? "Your private workspace is saved to Supabase." : AGENCY_NAME + " workspace is saved in this browser."}
         </p>
