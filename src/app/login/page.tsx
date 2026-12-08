@@ -85,7 +85,7 @@ export default function LoginPage() {
         ))}
       </div>
       <section className="w-full max-w-md rounded-xl border border-line bg-white p-7 shadow-sm sm:p-9">
-        <Link href="/" className="brand-logo mb-8 inline-flex items-center gap-3" aria-label="Northlight home">
+        <Link href="/" className="brand-logo login-brand mb-8 inline-flex items-center gap-4" aria-label="Northlight home">
           <span className="brand-icon" aria-hidden="true"><span className="brand-bar brand-bar-1" /><span className="brand-bar brand-bar-2" /><span className="brand-bar brand-bar-3" /></span>
           <span className="brand-text"><span className="brand-name">Northlight</span><span className="brand-tagline">Agency CRM</span></span>
         </Link>
