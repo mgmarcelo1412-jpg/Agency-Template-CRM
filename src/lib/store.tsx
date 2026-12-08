@@ -11,9 +11,11 @@ import {
 } from "react";
 import type {
   Campaign,
+  AccountRole,
   Client,
   Contact,
   CRMData,
+  Department,
   ID,
   Invoice,
   ISODate,
@@ -27,6 +29,7 @@ import { STORAGE_KEY } from "./constants";
 import { todayISO } from "./dates";
 import { emptyData } from "./emptyData";
 import { removeSampleData } from "./removeSampleData";
+import { roleLabel } from "./access";
 import { isSupabaseConfigured } from "./supabase/config";
 import { createSupabaseBrowserClient } from "./supabase/client";
 
@@ -43,14 +46,18 @@ interface Lookups {
 
 export interface CRMContextValue extends Lookups {
   data: CRMData;
+  ownData: CRMData;
   /** False until the signed-in user's saved workspace has been loaded. */
   hydrated: boolean;
   storageError: string | null;
-  profileRole: "admin" | "employee" | null;
+  profileRole: AccountRole | null;
+  profileDepartment: Department | null;
+  reportsToId: ID | null;
   profileDisplayName: string | null;
   today: ISODate;
   currentUserId: ID;
   currentUser: TeamMember | undefined;
+  canEditRecord: (collection: keyof CRMData, id: ID) => boolean;
   setCurrentUserId: (id: ID) => void;
   actions: CRMActions;
 }
@@ -61,6 +68,62 @@ interface Persisted {
   currentUserId: ID;
 }
 
+interface WorkspaceProfile {
+  id: ID;
+  role: AccountRole;
+  department: Department | null;
+  reports_to: ID | null;
+  display_name: string;
+  team_member_id: string | null;
+  active: boolean;
+}
+
+interface WorkspaceRow { owner_id: ID; data: CRMData }
+
+const MERGE_COLLECTIONS = [
+  "team", "clients", "contacts", "campaigns", "leads", "opportunities", "projects",
+  "invoices", "expenses", "tasks", "notes", "activities",
+] as const;
+
+function mergeWorkspaces(workspaces: CRMData[]): CRMData {
+  const merged = emptyData();
+  for (const collection of MERGE_COLLECTIONS) {
+    const rows = new Map<ID, { id: ID }>();
+    for (const workspace of workspaces) {
+      for (const row of workspace[collection] as Array<{ id: ID }>) {
+        if (!rows.has(row.id)) rows.set(row.id, row);
+      }
+    }
+    (merged[collection] as unknown) = Array.from(rows.values());
+  }
+  return merged;
+}
+
+function normalizeAccountWorkspace(raw: CRMData, profile: WorkspaceProfile): CRMData {
+  const workspace = removeSampleData({ ...emptyData(), ...raw });
+  const oldMemberId = profile.team_member_id || profile.id;
+  const memberId = profile.id;
+
+  if (oldMemberId !== memberId) {
+    for (const collection of MERGE_COLLECTIONS) {
+      const rows = workspace[collection] as Array<Record<string, unknown>>;
+      (workspace[collection] as unknown) = rows.map((row) => ({
+        ...row,
+        ...(row.ownerId === oldMemberId ? { ownerId: memberId } : {}),
+        ...(row.authorId === oldMemberId ? { authorId: memberId } : {}),
+        ...(row.actorId === oldMemberId ? { actorId: memberId } : {}),
+      }));
+    }
+  }
+
+  const initials = profile.display_name.trim().split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase() || "U";
+  workspace.team = [
+    ...workspace.team.filter((member) => member.id !== memberId && member.id !== oldMemberId),
+    { id: memberId, name: profile.display_name, role: roleLabel(profile.role, profile.department), initials, tone: "violet" },
+  ];
+  return workspace;
+}
+
 const CRMContext = createContext<CRMContextValue | null>(null);
 
 function indexBy<T extends { id: ID }>(items: T[]): Map<ID, T> {
@@ -68,23 +131,35 @@ function indexBy<T extends { id: ID }>(items: T[]): Map<ID, T> {
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<CRMData>(emptyData);
+  const [ownData, setOwnData] = useState<CRMData>(emptyData);
+  const [reportedData, setReportedData] = useState<CRMData[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
-  const [profileRole, setProfileRole] = useState<"admin" | "employee" | null>(null);
+  const [profileRole, setProfileRole] = useState<AccountRole | null>(null);
+  const [profileDepartment, setProfileDepartment] = useState<Department | null>(null);
+  const [reportsToId, setReportsToId] = useState<ID | null>(null);
   const [profileDisplayName, setProfileDisplayName] = useState<string | null>(null);
   const [today, setToday] = useState<ISODate>("2000-01-01");
-  const [currentUserId, setCurrentUserId] = useState<ID>("u_maya");
+  const [currentUserId, setCurrentUserId] = useState<ID>("");
 
   // Actions read the latest data and user through refs so the actions object never changes.
-  const dataRef = useRef(data);
-  dataRef.current = data;
+  const dataRef = useRef(ownData);
+  dataRef.current = ownData;
   const userRef = useRef(currentUserId);
   userRef.current = currentUserId;
   const actions = useMemo(
-    () => createActions(setData, () => dataRef.current, () => userRef.current),
+    () => createActions(setOwnData, () => dataRef.current, () => userRef.current),
     [],
   );
+
+  const data = useMemo(() => mergeWorkspaces([ownData, ...reportedData]), [ownData, reportedData]);
+  const canEditRecord = useMemo(() => {
+    const ownIds = new Map<keyof CRMData, Set<ID>>();
+    for (const collection of MERGE_COLLECTIONS) {
+      ownIds.set(collection, new Set((ownData[collection] as Array<{ id: ID }>).map((row) => row.id)));
+    }
+    return (collection: keyof CRMData, id: ID) => ownIds.get(collection)?.has(id) ?? false;
+  }, [ownData]);
 
   // Load saved data on the client only, so server and browser markup always match.
   useEffect(() => {
@@ -104,12 +179,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const useLocal = () => {
       const saved = loadLocal();
       if (saved && saved.version === 1 && saved.data && Array.isArray(saved.data.clients)) {
-        setData(removeSampleData({ ...emptyData(), ...saved.data }));
+        setOwnData(removeSampleData({ ...emptyData(), ...saved.data }));
         if (saved.currentUserId) setCurrentUserId(saved.currentUserId);
       } else {
-        setData(emptyData());
+        setOwnData(emptyData());
       }
+      setReportedData([]);
       setProfileRole(null);
+      setProfileDepartment(null);
+      setReportsToId(null);
       setProfileDisplayName(null);
       setHydrated(true);
     };
@@ -127,54 +205,61 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         loadedUserId = userId;
         if (!user) {
           if (!cancelled) {
-            setData(emptyData());
+            setOwnData(emptyData());
+            setReportedData([]);
             setProfileRole(null);
+            setProfileDepartment(null);
+            setReportsToId(null);
             setProfileDisplayName(null);
             setStorageError(null);
             setHydrated(true);
           }
           return;
         }
-        const [{ data: record, error: dataError }, { data: profile, error: profileError }] = await Promise.all([
-          supabase.from("private_workspace_data").select("data").eq("owner_id", user.id).maybeSingle(),
-          supabase.from("profiles").select("role, active, display_name, team_member_id").eq("id", user.id).maybeSingle(),
+        const [{ data: records, error: dataError }, { data: profiles, error: profileError }] = await Promise.all([
+          supabase.from("private_workspace_data").select("owner_id, data"),
+          supabase.from("profiles").select("id, role, active, display_name, team_member_id, department, reports_to"),
         ]);
         if (dataError) throw dataError;
         if (profileError) throw profileError;
         if (cancelled) return;
-        if (!profile || !profile.active || !["admin", "employee"].includes(profile.role)) {
-          setData(emptyData());
+        const profile = (profiles as WorkspaceProfile[] | null)?.find((candidate) => candidate.id === user.id);
+        if (!profile || !profile.active || !["super_admin", "admin", "department_head", "employee"].includes(profile.role)) {
+          setOwnData(emptyData());
+          setReportedData([]);
           setProfileRole(null);
+          setProfileDepartment(null);
+          setReportsToId(null);
           setProfileDisplayName(null);
           setHydrated(true);
           return;
         }
         setProfileRole(profile.role);
+        setProfileDepartment(profile.department);
+        setReportsToId(profile.reports_to);
         setProfileDisplayName(profile.display_name);
-        const workspace = record?.data && Array.isArray(record.data.clients)
-          ? removeSampleData({ ...emptyData(), ...record.data })
-          : emptyData();
-        const memberId = profile.team_member_id || user.id;
-        const initials = profile.display_name.trim().split(/\s+/).map((part: string) => part[0]).slice(0, 2).join("").toUpperCase() || "U";
-        workspace.team = [
-          ...workspace.team.filter((member) => member.id !== memberId),
-          {
-            id: memberId,
-            name: profile.display_name,
-            role: profile.role === "admin" ? "Workspace Admin" : "Employee",
-            initials,
-            tone: "violet",
-          },
-        ];
-        setData(workspace);
-        setCurrentUserId(memberId);
+        const profilesById = new Map((profiles as WorkspaceProfile[] | null ?? []).map((item) => [item.id, item]));
+        const workspaceByOwner = new Map((records as WorkspaceRow[] | null ?? []).map((row) => [row.owner_id, row.data]));
+        const ownWorkspace = normalizeAccountWorkspace(workspaceByOwner.get(user.id) ?? emptyData(), profile);
+        const reportWorkspaces = Array.from(workspaceByOwner.entries())
+          .filter(([ownerId]) => ownerId !== user.id)
+          .flatMap(([ownerId, workspace]) => {
+            const ownerProfile = profilesById.get(ownerId);
+            return ownerProfile?.active ? [normalizeAccountWorkspace(workspace, ownerProfile)] : [];
+          });
+        setOwnData(ownWorkspace);
+        setReportedData(reportWorkspaces);
+        setCurrentUserId(user.id);
         setStorageError(null);
         setHydrated(true);
       } catch (error) {
         if (cancelled) return;
         setStorageError(error instanceof Error ? error.message : "Could not read your private workspace.");
-        setData(emptyData());
+        setOwnData(emptyData());
+        setReportedData([]);
         setProfileRole(null);
+        setProfileDepartment(null);
+        setReportsToId(null);
         setProfileDisplayName(null);
         setHydrated(true);
       }
@@ -186,6 +271,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (nextUserId !== loadedUserId) {
         setHydrated(false);
         setProfileRole(null);
+        setProfileDepartment(null);
+        setReportsToId(null);
         setProfileDisplayName(null);
       }
       window.setTimeout(() => { void loadWorkspace(); }, 0);
@@ -207,7 +294,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!hydrated) return;
     if (!isSupabaseConfigured) {
       try {
-        const payload: Persisted = { version: 1, data, currentUserId };
+        const payload: Persisted = { version: 1, data: ownData, currentUserId };
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
       } catch {
         // Storage can be full or blocked. The app keeps working in memory.
@@ -221,7 +308,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user || !profileRole || cancelled) return;
         const { error } = await supabase.from("private_workspace_data").upsert(
-          { owner_id: user.id, data, updated_by: user.id, updated_at: new Date().toISOString() },
+          { owner_id: user.id, data: ownData, updated_by: user.id, updated_at: new Date().toISOString() },
           { onConflict: "owner_id" },
         );
         if (error) throw error;
@@ -234,19 +321,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       window.clearTimeout(timeout);
     };
-  }, [data, currentUserId, hydrated, profileRole]);
+  }, [ownData, currentUserId, hydrated, profileRole]);
 
   const value = useMemo<CRMContextValue>(() => {
-    const userById = indexBy(data.team);
+    const userById = indexBy(ownData.team);
     return {
       data,
+      ownData,
       hydrated,
       storageError,
       profileRole,
+      profileDepartment,
+      reportsToId,
       profileDisplayName,
       today,
       currentUserId,
-      currentUser: userById.get(currentUserId) ?? data.team[0],
+      currentUser: userById.get(currentUserId) ?? ownData.team[0],
+      canEditRecord,
       setCurrentUserId,
       actions,
       userById,
@@ -258,7 +349,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       projectById: indexBy(data.projects),
       invoiceById: indexBy(data.invoices),
     };
-  }, [data, hydrated, storageError, profileRole, profileDisplayName, today, currentUserId, actions]);
+  }, [data, ownData, hydrated, storageError, profileRole, profileDepartment, reportsToId, profileDisplayName, today, currentUserId, canEditRecord, actions]);
 
   return <CRMContext.Provider value={value}>{children}</CRMContext.Provider>;
 }

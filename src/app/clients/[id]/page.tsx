@@ -25,8 +25,9 @@ import type { Contact, Project, Task } from "@/lib/types";
 
 function ClientProfile() {
   const params = useParams<{ id: string }>();
-  const { data, today, actions, clientById } = useCRM();
+  const { data, today, actions, clientById, canEditRecord } = useCRM();
   const client = clientById.get(params.id);
+  const canEditClient = client ? canEditRecord("clients", client.id) : false;
 
   const [dialog, setDialog] = useState<"edit" | "activity" | "task" | null>(null);
   const [contact, setContact] = useState<Contact | "new" | null>(null);
@@ -62,18 +63,18 @@ function ClientProfile() {
         description={client.description || undefined}
         actions={
           <>
-            <Button onClick={() => setDialog("activity")}>
+            {canEditClient && <Button onClick={() => setDialog("activity")}>
               <Icon name="phone" className="h-4 w-4" />
               Log activity
-            </Button>
-            <Button onClick={() => setDialog("task")}>
+            </Button>}
+            {canEditClient && <Button onClick={() => setDialog("task")}>
               <Icon name="tasks" className="h-4 w-4" />
               New task
-            </Button>
-            <Button onClick={() => setDialog("edit")}>
+            </Button>}
+            {canEditClient && <Button onClick={() => setDialog("edit")}>
               <Icon name="edit" className="h-4 w-4" />
               Edit
-            </Button>
+            </Button>}
           </>
         }
       />
@@ -186,7 +187,7 @@ function ClientProfile() {
           <Card
             title={`Projects (${projects.length})`}
             bodyClassName="p-0 sm:p-0"
-            action={<Button size="sm" onClick={() => setProject("new")}><Icon name="plus" className="h-3.5 w-3.5" />Add project</Button>}
+            action={canEditClient ? <Button size="sm" onClick={() => setProject("new")}><Icon name="plus" className="h-3.5 w-3.5" />Add project</Button> : undefined}
           >
             {projects.length === 0 ? (
               <EmptyState compact icon="briefcase" title="No projects yet" description="Projects let you link freelancer and production expenses to a client." />
@@ -202,7 +203,7 @@ function ClientProfile() {
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
                         <Badge tone={p.status === "Active" ? "green" : p.status === "Planned" ? "slate" : "neutral"}>{p.status}</Badge>
-                        <IconButton label={`Edit project ${p.name}`} icon="edit" onClick={() => setProject(p)} />
+                        {canEditRecord("projects", p.id) && <IconButton label={`Edit project ${p.name}`} icon="edit" onClick={() => setProject(p)} />}
                       </div>
                     </li>
                   );
@@ -215,7 +216,7 @@ function ClientProfile() {
         <div className="space-y-4">
           <Card
             title={`Contacts (${contacts.length})`}
-            action={<Button size="sm" onClick={() => setContact("new")}><Icon name="plus" className="h-3.5 w-3.5" />Add</Button>}
+            action={canEditClient ? <Button size="sm" onClick={() => setContact("new")}><Icon name="plus" className="h-3.5 w-3.5" />Add</Button> : undefined}
           >
             {contacts.length === 0 ? (
               <p className="text-sm text-ink-500">No contacts yet. Add the people you work with at {client.name}.</p>
@@ -229,7 +230,7 @@ function ClientProfile() {
                       {c.email && <a href={`mailto:${c.email}`} className="block break-all text-xs text-sales-700 hover:underline">{c.email}</a>}
                       {c.phone && <p className="text-xs text-ink-500">{c.phone}</p>}
                     </div>
-                    <IconButton label={`Edit ${c.name}`} icon="edit" onClick={() => setContact(c)} />
+                    {canEditRecord("contacts", c.id) && <IconButton label={`Edit ${c.name}`} icon="edit" onClick={() => setContact(c)} />}
                   </li>
                 ))}
               </ul>

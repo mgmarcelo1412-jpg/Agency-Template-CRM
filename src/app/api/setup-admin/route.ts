@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   }
 
   const admin = createSupabaseAdminClient();
-  const { count, error: countError } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin");
+  const { count, error: countError } = await admin.from("profiles").select("id", { count: "exact", head: true }).in("role", ["admin", "super_admin"]);
   if (countError) return NextResponse.json({ error: countError.message }, { status: 500 });
   if ((count || 0) > 0) return NextResponse.json({ error: "An administrator already exists. Sign in instead." }, { status: 409 });
 
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     id: created.user.id,
     username,
     display_name: name,
-    role: "admin",
+    role: "super_admin",
     team_member_id: created.user.id,
   });
   if (profileError) {

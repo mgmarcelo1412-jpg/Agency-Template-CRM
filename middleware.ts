@@ -1,6 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { canAccessPath } from "@/lib/access";
+import type { AccountRole, Department } from "@/lib/types";
 
 export async function middleware(request: NextRequest) {
   if (!isSupabaseConfigured) return NextResponse.next();
@@ -25,7 +27,7 @@ export async function middleware(request: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser();
   const { data: profile } = user
-    ? await supabase.from("profiles").select("active, role").eq("id", user.id).maybeSingle()
+    ? await supabase.from("profiles").select("active, role, department").eq("id", user.id).maybeSingle()
     : { data: null };
   const isActive = Boolean(profile?.active);
   if (user && !isActive) await supabase.auth.signOut();
@@ -41,7 +43,9 @@ export async function middleware(request: NextRequest) {
     redirect.search = "";
     return NextResponse.redirect(redirect);
   }
-  if (user && isActive && pathname.startsWith("/team") && profile?.role !== "admin") {
+  const role = profile?.role as AccountRole | undefined;
+  const department = (profile?.department ?? null) as Department | null;
+  if (user && isActive && role && !pathname.startsWith("/api/") && !canAccessPath(role, department, pathname)) {
     const redirect = request.nextUrl.clone();
     redirect.pathname = "/";
     redirect.search = "";

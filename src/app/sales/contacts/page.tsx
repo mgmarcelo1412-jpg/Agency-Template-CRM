@@ -16,7 +16,7 @@ import { useCRM } from "@/lib/store";
 import type { Contact } from "@/lib/types";
 
 function Contacts() {
-  const { data, actions, clientById } = useCRM();
+  const { data, actions, clientById, canEditRecord } = useCRM();
   const [q, setQ] = useState("");
   const [client, setClient] = useState("all");
   const [status, setStatus] = useState("all");
@@ -146,15 +146,19 @@ function Contacts() {
       <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === "new" ? "New contact" : (editing?.name ?? "Contact")} size="lg">
         {editing !== null && (
           <>
-            <ContactForm
-              initial={editing === "new" ? undefined : editing}
-              onCancel={() => setEditing(null)}
-              onSave={(contact) => {
-                actions.saveContact(contact);
-                setEditing(null);
-              }}
-              onDelete={editing === "new" ? undefined : () => setDeleting(editing)}
-            />
+            {editing !== "new" && !canEditRecord("contacts", editing.id) ? (
+              <div className="text-sm text-ink-600">This contact belongs to another workspace and is read-only.</div>
+            ) : (
+              <ContactForm
+                initial={editing === "new" ? undefined : editing}
+                onCancel={() => setEditing(null)}
+                onSave={(contact) => {
+                  actions.saveContact(contact);
+                  setEditing(null);
+                }}
+                onDelete={editing === "new" ? undefined : () => setDeleting(editing)}
+              />
+            )}
             {editing !== "new" && (
               <div className="mt-6 border-t border-line pt-5">
                 <h3 className="mb-3 text-sm font-semibold text-ink">Notes</h3>

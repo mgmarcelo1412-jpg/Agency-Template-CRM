@@ -15,7 +15,7 @@ import { useCRM } from "@/lib/store";
 import type { Priority, Task } from "@/lib/types";
 
 function Tasks() {
-  const { data, today, actions, currentUserId } = useCRM();
+  const { data, today, actions, currentUserId, canEditRecord } = useCRM();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"open" | "done" | "all">("open");
   const [priority, setPriority] = useState<"all" | Priority>("all");
@@ -116,9 +116,9 @@ function Tasks() {
         </div>
       )}
 
-      <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === "new" ? "New task" : "Edit task"}>
+      <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === "new" ? "New task" : editing && canEditRecord("tasks", editing.id) ? "Edit task" : "Task details"}>
         {editing !== null && (
-          <TaskForm
+          editing === "new" || canEditRecord("tasks", editing.id) ? <TaskForm
             initial={editing === "new" ? undefined : editing}
             onCancel={() => setEditing(null)}
             onSave={(task) => {
@@ -126,7 +126,7 @@ function Tasks() {
               setEditing(null);
             }}
             onDelete={editing === "new" ? undefined : () => setDeleting(editing)}
-          />
+          /> : <div className="space-y-2 text-sm text-ink-600"><p><strong className="text-ink">{editing.title}</strong></p><p>Owner: {data.team.find((member) => member.id === editing.ownerId)?.name ?? "Employee"} · Due {editing.dueDate}</p><p>This task belongs to a direct report’s workspace and is read-only here.</p></div>
         )}
       </Modal>
       <ConfirmDialog

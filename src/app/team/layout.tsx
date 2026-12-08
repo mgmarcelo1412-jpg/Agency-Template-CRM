@@ -16,6 +16,6 @@ export default async function TeamAccessLayout({ children }: { children: ReactNo
     .eq("id", user.id)
     .maybeSingle();
 
-  if (error || profile?.role !== "admin" || !profile.active) redirect("/");
+  if (error || !["super_admin", "admin"].includes(profile?.role ?? "") || !profile?.active) redirect("/");
   return <>{children}</>;
 }

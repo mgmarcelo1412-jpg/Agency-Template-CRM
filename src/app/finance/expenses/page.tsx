@@ -20,7 +20,7 @@ import { useCRM } from "@/lib/store";
 import type { Expense } from "@/lib/types";
 
 function Expenses() {
-  const { data, actions, projectById } = useCRM();
+  const { data, actions, projectById, canEditRecord } = useCRM();
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("all");
   const [link, setLink] = useState("all");
@@ -139,7 +139,7 @@ function Expenses() {
                   </td>
                   <td className={`${tdRight} font-medium text-ink`}>{money(e.amount)}</td>
                   <td className={`${td} text-right`}>
-                    <Button size="sm" variant="ghost" onClick={() => setEditing(e)} aria-label={`Edit expense: ${e.description}`}>Edit</Button>
+                    {canEditRecord("expenses", e.id) && <Button size="sm" variant="ghost" onClick={() => setEditing(e)} aria-label={`Edit expense: ${e.description}`}>Edit</Button>}
                   </td>
                 </tr>
               ))}
@@ -150,15 +150,19 @@ function Expenses() {
 
       <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === "new" ? "New expense" : "Edit expense"} size="lg">
         {editing !== null && (
-          <ExpenseForm
-            initial={editing === "new" ? undefined : editing}
-            onCancel={() => setEditing(null)}
-            onSave={(exp) => {
-              actions.saveExpense(exp);
-              setEditing(null);
-            }}
-            onDelete={editing === "new" ? undefined : () => setDeleting(editing)}
-          />
+          editing !== "new" && !canEditRecord("expenses", editing.id) ? (
+            <p className="text-sm text-ink-600">This expense belongs to another workspace and is read-only.</p>
+          ) : (
+            <ExpenseForm
+              initial={editing === "new" ? undefined : editing}
+              onCancel={() => setEditing(null)}
+              onSave={(exp) => {
+                actions.saveExpense(exp);
+                setEditing(null);
+              }}
+              onDelete={editing === "new" ? undefined : () => setDeleting(editing)}
+            />
+          )
         )}
       </Modal>
       <ConfirmDialog

@@ -18,7 +18,8 @@ import { useCRM } from "@/lib/store";
 import type { Client, Opportunity, Stage } from "@/lib/types";
 
 function OppCard({ opp, onOpen }: { opp: Opportunity; onOpen: (o: Opportunity) => void }) {
-  const { actions, today, contactById } = useCRM();
+  const { actions, today, contactById, canEditRecord } = useCRM();
+  const editable = canEditRecord("opportunities", opp.id);
   const open = opp.stage !== "Won" && opp.stage !== "Lost";
   const days = diffDays(opp.expectedClose, today);
   const overdue = open && days < 0;
@@ -30,7 +31,7 @@ function OppCard({ opp, onOpen }: { opp: Opportunity; onOpen: (o: Opportunity) =
   };
 
   return (
-    <li draggable onDragStart={onDragStart} className="cursor-grab rounded-md border border-line bg-white p-3 shadow-[0_1px_0_rgba(22,32,46,0.04)] active:cursor-grabbing">
+    <li draggable={editable} onDragStart={editable ? onDragStart : undefined} className={cn("rounded-md border border-line bg-white p-3 shadow-[0_1px_0_rgba(22,32,46,0.04)]", editable && "cursor-grab active:cursor-grabbing")}>
       <button type="button" onClick={() => onOpen(opp)} className="block w-full rounded text-left text-sm font-medium text-ink hover:text-sales-700">
         {opp.name}
       </button>
@@ -56,6 +57,7 @@ function OppCard({ opp, onOpen }: { opp: Opportunity; onOpen: (o: Opportunity) =
         <select
           id={`stage-${opp.id}`}
           value={opp.stage}
+          disabled={!editable}
           onChange={(e) => actions.moveOpportunity(opp.id, e.target.value as Stage)}
           className="w-full rounded border border-line bg-ink-50/60 px-2 py-1 text-xs text-ink-700"
         >
@@ -71,7 +73,7 @@ function OppCard({ opp, onOpen }: { opp: Opportunity; onOpen: (o: Opportunity) =
 }
 
 function Pipeline() {
-  const { data, today, actions } = useCRM();
+  const { data, today, actions, canEditRecord } = useCRM();
   const [q, setQ] = useState("");
   const [owner, setOwner] = useState("all");
   const [editing, setEditing] = useState<Opportunity | "new" | null>(null);
@@ -115,7 +117,7 @@ function Pipeline() {
   const onDrop = (stage: Stage) => (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     const id = event.dataTransfer.getData("text/plain");
-    if (id) actions.moveOpportunity(id, stage);
+    if (id && canEditRecord("opportunities", id)) actions.moveOpportunity(id, stage);
     setOverStage(null);
   };
 
@@ -223,12 +225,20 @@ function Pipeline() {
       <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === "new" ? "New deal" : "Deal details"} size="lg">
         {editing !== null && (
           <>
-            <OpportunityForm
-              initial={editing === "new" ? undefined : editing}
-              onCancel={() => setEditing(null)}
-              onSave={handleSave}
-              onDelete={editing === "new" ? undefined : () => setDeleting(editing)}
-            />
+            {editing === "new" || canEditRecord("opportunities", editing.id) ? (
+              <OpportunityForm
+                initial={editing === "new" ? undefined : editing}
+                onCancel={() => setEditing(null)}
+                onSave={handleSave}
+                onDelete={editing === "new" ? undefined : () => setDeleting(editing)}
+              />
+            ) : (
+              <div className="space-y-2 text-sm text-ink-600">
+                <p><strong className="text-ink">{editing.name}</strong> · {editing.stage}</p>
+                <p>Value: {money(editing.value)} · Owner: <Owner id={editing.ownerId} /></p>
+                <p>This deal belongs to a direct report’s workspace and is read-only here.</p>
+              </div>
+            )}
             {editing !== "new" && (
               <div className="mt-6 border-t border-line pt-5">
                 <h3 className="mb-3 text-sm font-semibold text-ink">Notes</h3>

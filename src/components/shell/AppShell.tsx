@@ -10,6 +10,7 @@ import { Icon, type IconName } from "@/components/ui/icons";
 import { Button, IconButton } from "@/components/ui/primitives";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { canAccessPath } from "@/lib/access";
 
 type Dept = "marketing" | "sales" | "finance" | "clients" | "none";
 
@@ -100,7 +101,7 @@ function Brand() {
 type Theme = "light" | "dark";
 
 function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathname: string; onNavigate?: () => void; theme: Theme; onToggleTheme: () => void }) {
-  const { currentUser, profileDisplayName, storageError, profileRole } = useCRM();
+  const { currentUser, profileDisplayName, storageError, profileRole, profileDepartment } = useCRM();
   const router = useRouter();
   const signOut = async () => {
     if (isSupabaseConfigured) await createSupabaseBrowserClient().auth.signOut();
@@ -113,7 +114,9 @@ function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathna
     <div className="flex h-full flex-col">
       <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-4 pt-5 lg:pt-7">
         {NAV.map((section) => {
-          const items = section.items.filter((item) => item.href !== "/team" || !isSupabaseConfigured || profileRole === "admin");
+          const items = section.items.filter((item) =>
+            !isSupabaseConfigured || (profileRole ? canAccessPath(profileRole, profileDepartment, item.href) : item.href === "/"),
+          );
           if (!items.length) return null;
           return (
           <div key={section.group} className="mb-5">
@@ -169,7 +172,7 @@ function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathna
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { hydrated, profileRole } = useCRM();
+  const { hydrated, profileRole, profileDepartment } = useCRM();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [theme, setTheme] = useState<Theme>("light");
@@ -188,8 +191,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isSupabaseConfigured || pathname === "/login" || pathname === "/setup-admin" || !hydrated) return;
     if (!profileRole) router.replace("/login");
-    else if (pathname === "/team" && profileRole !== "admin") router.replace("/");
-  }, [hydrated, pathname, profileRole, router]);
+    else if (!canAccessPath(profileRole, profileDepartment, pathname)) router.replace("/");
+  }, [hydrated, pathname, profileRole, profileDepartment, router]);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("northlight-crm:theme") as Theme | null;

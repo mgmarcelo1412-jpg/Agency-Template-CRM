@@ -19,7 +19,7 @@ import { useCRM } from "@/lib/store";
 import type { Invoice, InvoiceDisplayStatus } from "@/lib/types";
 
 function Invoices() {
-  const { data, today, actions, clientById } = useCRM();
+  const { data, today, actions, clientById, canEditRecord } = useCRM();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
   const [client, setClient] = useState("all");
@@ -149,9 +149,9 @@ function Invoices() {
                   <td className={td}><Badge tone={INVOICE_TONE[display]}>{display}</Badge></td>
                   <td className={`${td} whitespace-nowrap text-right`}>
                     <div className="flex justify-end gap-1.5">
-                      {inv.status === "Draft" && <Button size="sm" onClick={() => actions.markInvoiceSent(inv.id)}>Mark sent</Button>}
-                      {inv.status === "Sent" && <Button size="sm" onClick={() => actions.markInvoicePaid(inv.id)}>Mark paid</Button>}
-                      <Button size="sm" variant="ghost" onClick={() => setEditing(inv)} aria-label={`Edit invoice ${inv.number}`}>Edit</Button>
+                      {canEditRecord("invoices", inv.id) && inv.status === "Draft" && <Button size="sm" onClick={() => actions.markInvoiceSent(inv.id)}>Mark sent</Button>}
+                      {canEditRecord("invoices", inv.id) && inv.status === "Sent" && <Button size="sm" onClick={() => actions.markInvoicePaid(inv.id)}>Mark paid</Button>}
+                      {canEditRecord("invoices", inv.id) && <Button size="sm" variant="ghost" onClick={() => setEditing(inv)} aria-label={`Edit invoice ${inv.number}`}>Edit</Button>}
                     </div>
                   </td>
                 </tr>
@@ -163,15 +163,19 @@ function Invoices() {
 
       <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === "new" ? "New invoice" : `Edit ${editing?.number ?? "invoice"}`} size="lg">
         {editing !== null && (
-          <InvoiceForm
-            initial={editing === "new" ? undefined : editing}
-            onCancel={() => setEditing(null)}
-            onSave={(inv) => {
-              actions.saveInvoice(inv);
-              setEditing(null);
-            }}
-            onDelete={editing === "new" ? undefined : () => setDeleting(editing)}
-          />
+          editing !== "new" && !canEditRecord("invoices", editing.id) ? (
+            <p className="text-sm text-ink-600">This invoice belongs to another workspace and is read-only.</p>
+          ) : (
+            <InvoiceForm
+              initial={editing === "new" ? undefined : editing}
+              onCancel={() => setEditing(null)}
+              onSave={(inv) => {
+                actions.saveInvoice(inv);
+                setEditing(null);
+              }}
+              onDelete={editing === "new" ? undefined : () => setDeleting(editing)}
+            />
+          )
         )}
       </Modal>
       <ConfirmDialog

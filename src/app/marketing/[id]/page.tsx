@@ -22,10 +22,11 @@ import { useCRM } from "@/lib/store";
 function CampaignDetail() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { data, campaignById, actions } = useCRM();
+  const { data, campaignById, actions, canEditRecord } = useCRM();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const campaign = campaignById.get(params.id);
+  const editable = campaign ? canEditRecord("campaigns", campaign.id) : false;
 
   const leads = useMemo(() => data.leads.filter((l) => l.campaignId === params.id), [data.leads, params.id]);
   const revenue = useMemo(() => revenueByCampaign(data.opportunities).get(params.id) ?? 0, [data.opportunities, params.id]);
@@ -56,7 +57,7 @@ function CampaignDetail() {
         back={{ href: "/marketing", label: "All campaigns" }}
         title={campaign.name}
         description={campaign.objective || undefined}
-        actions={
+        actions={editable && (
           <>
             <Button onClick={() => setEditing(true)}>
               <Icon name="edit" className="h-4 w-4" />
@@ -67,7 +68,7 @@ function CampaignDetail() {
               Delete
             </Button>
           </>
-        }
+        )}
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ink-600">
@@ -213,7 +214,7 @@ function CampaignDetail() {
         </div>
       </div>
 
-      <Modal open={editing} onClose={() => setEditing(false)} title="Edit campaign" size="lg">
+      <Modal open={editing && editable} onClose={() => setEditing(false)} title="Edit campaign" size="lg">
         {editing && (
           <CampaignForm
             initial={campaign}
@@ -230,7 +231,7 @@ function CampaignDetail() {
         )}
       </Modal>
       <ConfirmDialog
-        open={deleting}
+        open={deleting && editable}
         title="Delete this campaign?"
         message="The campaign and its notes are removed. Leads, deals, expenses and tasks that pointed to it are kept but unlinked."
         onCancel={() => setDeleting(false)}

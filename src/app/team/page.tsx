@@ -1,22 +1,100 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Modal } from "@/components/ui/Modal";
+import { Button } from "@/components/ui/primitives";
+import { roleLabel } from "@/lib/access";
+import { useCRM } from "@/lib/store";
+import type { AccountRole, Department } from "@/lib/types";
 
 interface EmployeeAccount {
   id: string;
   username: string;
   display_name: string;
-  role: "admin" | "employee";
+  role: AccountRole;
   active: boolean;
-  team_member_id: string;
+  department: Department | null;
+  reports_to: string | null;
   created_at: string;
 }
 
+const DEPARTMENTS: Department[] = ["marketing", "sales", "finance"];
+
+function supervisorOptions(users: EmployeeAccount[], role: AccountRole, department: Department, excludeId?: string) {
+  return users.filter((user) => {
+    if (!user.active || user.id === excludeId) return false;
+    if (role === "admin") return user.role === "super_admin";
+    if (role === "department_head") return user.role === "admin" || user.role === "super_admin";
+    return user.role === "department_head" && user.department === department;
+  });
+}
+
+function chooseSupervisor(current: string, options: EmployeeAccount[]) {
+  return options.some((option) => option.id === current) ? current : options[0]?.id ?? "";
+}
+
+function AccessFields({
+  users, role, department, reportsToId, viewerRole, excludeId,
+  onRoleChange, onDepartmentChange, onReportsToChange,
+}: {
+  users: EmployeeAccount[];
+  role: AccountRole;
+  department: Department;
+  reportsToId: string;
+  viewerRole: AccountRole | null;
+  excludeId?: string;
+  onRoleChange: (role: AccountRole) => void;
+  onDepartmentChange: (department: Department) => void;
+  onReportsToChange: (id: string) => void;
+}) {
+  const roles: AccountRole[] = viewerRole === "super_admin"
+    ? ["admin", "department_head", "employee"]
+    : ["department_head", "employee"];
+  const options = supervisorOptions(users, role, department, excludeId);
+  const selectedSupervisor = chooseSupervisor(reportsToId, options);
+  const needsDepartment = role === "department_head" || role === "employee";
+
+  return (
+    <>
+      <label className="block text-sm font-medium text-ink-700">
+        Access role
+        <select value={role} onChange={(event) => onRoleChange(event.target.value as AccountRole)} className="mt-1.5 block w-full rounded-md border border-line bg-white px-3 py-2 text-sm">
+          {roles.map((item) => <option key={item} value={item}>{roleLabel(item, needsDepartment ? department : null)}</option>)}
+        </select>
+      </label>
+      {needsDepartment && (
+        <label className="block text-sm font-medium text-ink-700">
+          Department
+          <select value={department} onChange={(event) => onDepartmentChange(event.target.value as Department)} className="mt-1.5 block w-full rounded-md border border-line bg-white px-3 py-2 text-sm">
+            {DEPARTMENTS.map((item) => <option key={item} value={item}>{item[0].toUpperCase() + item.slice(1)}</option>)}
+          </select>
+        </label>
+      )}
+      <label className="block text-sm font-medium text-ink-700">
+        Reports to
+        <select required value={selectedSupervisor} onChange={(event) => onReportsToChange(event.target.value)} className="mt-1.5 block w-full rounded-md border border-line bg-white px-3 py-2 text-sm" disabled={!options.length}>
+          {!options.length && <option value="">No eligible supervisor yet</option>}
+          {options.map((user) => <option key={user.id} value={user.id}>{user.display_name} · {roleLabel(user.role, user.department)}</option>)}
+        </select>
+      </label>
+    </>
+  );
+}
+
 export default function TeamPage() {
+  const { profileRole } = useCRM();
   const [users, setUsers] = useState<EmployeeAccount[]>([]);
+  const [viewerId, setViewerId] = useState("");
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState<AccountRole>("employee");
+  const [department, setDepartment] = useState<Department>("marketing");
+  const [reportsToId, setReportsToId] = useState("");
+  const [editingUser, setEditingUser] = useState<EmployeeAccount | null>(null);
+  const [editRole, setEditRole] = useState<AccountRole>("employee");
+  const [editDepartment, setEditDepartment] = useState<Department>("marketing");
+  const [editReportsToId, setEditReportsToId] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -26,11 +104,20 @@ export default function TeamPage() {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Could not load employee accounts.");
     setUsers(result.users);
+    setViewerId(result.viewerId);
   }, []);
 
   useEffect(() => {
     refreshUsers().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Could not load employee accounts."));
   }, [refreshUsers]);
+
+  const createSupervisors = useMemo(() => supervisorOptions(users, role, department), [users, role, department]);
+  const selectedCreateSupervisor = chooseSupervisor(reportsToId, createSupervisors);
+  const editSupervisors = useMemo(
+    () => supervisorOptions(users, editRole, editDepartment, editingUser?.id),
+    [users, editRole, editDepartment, editingUser],
+  );
+  const selectedEditSupervisor = chooseSupervisor(editReportsToId, editSupervisors);
 
   async function createUser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,17 +128,41 @@ export default function TeamPage() {
       const response = await fetch("/api/admin/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, displayName, password }),
+        body: JSON.stringify({ username, displayName, password, role, department: role === "admin" ? null : department, reportsToId: selectedCreateSupervisor }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not create the employee account.");
-      setMessage("Account created for @" + result.username + ".");
+      if (!response.ok) throw new Error(result.error || "Could not create the account.");
+      setMessage(`${roleLabel(role, role === "admin" ? null : department)} account created for @${result.username}.`);
       setUsername("");
       setDisplayName("");
       setPassword("");
       await refreshUsers();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not create the employee account.");
+      setError(cause instanceof Error ? cause.message : "Could not create the account.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function updateAccess(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingUser) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch("/api/admin/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: editingUser.id, role: editRole, department: editRole === "admin" ? null : editDepartment, reportsToId: selectedEditSupervisor }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not update account access.");
+      setMessage(`Access updated for @${editingUser.username}.`);
+      setEditingUser(null);
+      await refreshUsers();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not update account access.");
     } finally {
       setBusy(false);
     }
@@ -68,11 +179,19 @@ export default function TeamPage() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not update the account.");
-      setMessage("@" + user.username + (user.active ? " disabled." : " enabled."));
+      setMessage(`@${user.username} ${user.active ? "disabled" : "enabled"}.`);
       await refreshUsers();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not update the account.");
     }
+  }
+
+  function startEditing(user: EmployeeAccount) {
+    setEditingUser(user);
+    setEditRole(user.role === "super_admin" ? "admin" : user.role);
+    setEditDepartment(user.department ?? "marketing");
+    setEditReportsToId(user.reports_to ?? "");
+    setError("");
   }
 
   return (
@@ -80,37 +199,54 @@ export default function TeamPage() {
       <header>
         <p className="text-xs font-semibold uppercase tracking-[.14em] text-ink-400">Workspace access</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">Team accounts</h1>
-        <p className="mt-2 max-w-2xl text-sm text-ink-500">Create a username and password for each employee. Every account gets its own private workspace.</p>
+        <p className="mt-2 max-w-2xl text-sm text-ink-500">Assign each account a role, department, and supervisor. Employees see their own work; department heads can review all work in their department.</p>
       </header>
+
+      {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+      {message && <p role="status" className="rounded-md border border-fin-200 bg-fin-50 p-3 text-sm text-fin-800">{message}</p>}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
         <section className="rounded-lg border border-line bg-white p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-ink">Add employee</h2>
+          <h2 className="text-base font-semibold text-ink">Add account</h2>
           <form onSubmit={createUser} className="mt-4 space-y-4">
             <label className="block text-sm font-medium text-ink-700">Employee name<input required value={displayName} onChange={(event) => setDisplayName(event.target.value)} className="mt-1.5 block w-full rounded-md border border-line px-3 py-2 text-sm" /></label>
             <label className="block text-sm font-medium text-ink-700">Username<input required minLength={2} maxLength={31} pattern="[A-Za-z0-9][A-Za-z0-9._-]*" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" className="mt-1.5 block w-full rounded-md border border-line px-3 py-2 text-sm" /></label>
             <label className="block text-sm font-medium text-ink-700">Initial password (12 characters minimum)<input required minLength={12} type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" className="mt-1.5 block w-full rounded-md border border-line px-3 py-2 text-sm" /></label>
-            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-            {message && <p role="status" className="text-sm text-fin-700">{message}</p>}
-            <button disabled={busy} className="rounded-md bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50">{busy ? "Creating…" : "Create employee account"}</button>
+            <AccessFields users={users} role={role} department={department} reportsToId={reportsToId} viewerRole={profileRole} onRoleChange={setRole} onDepartmentChange={setDepartment} onReportsToChange={setReportsToId} />
+            <button disabled={busy || !selectedCreateSupervisor} className="rounded-md bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50">{busy ? "Creating…" : "Create account"}</button>
           </form>
         </section>
 
         <section className="rounded-lg border border-line bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between gap-3"><h2 className="text-base font-semibold text-ink">Employee logins</h2><span className="text-xs text-ink-400">{users.length} accounts</span></div>
           <div className="mt-4 divide-y divide-line">
-            {users.map((user) => (
-              <div key={user.id} className="flex items-center gap-3 py-3">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-50 text-xs font-semibold text-violet-700">{user.display_name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span>
-                <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-ink">{user.display_name}</p><p className="truncate text-xs text-ink-500">@{user.username} · {user.role === "admin" ? "Admin" : "Employee"}</p></div>
-                <span className={user.active ? "text-xs font-medium text-fin-700" : "text-xs font-medium text-ink-400"}>{user.active ? "Active" : "Disabled"}</span>
-                {user.role !== "admin" && <button type="button" onClick={() => toggleUser(user)} className="rounded border border-line px-2.5 py-1.5 text-xs font-medium text-ink-600 hover:bg-ink-50">{user.active ? "Disable" : "Enable"}</button>}
-              </div>
-            ))}
+            {users.map((user) => {
+              const supervisor = users.find((candidate) => candidate.id === user.reports_to);
+              const isManager = user.role === "admin" || user.role === "super_admin";
+              const canManageThisUser = user.id !== viewerId && user.role !== "super_admin" && (profileRole === "super_admin" || user.role !== "admin");
+              return (
+                <div key={user.id} className="flex flex-wrap items-center gap-3 py-3">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-50 text-xs font-semibold text-violet-700">{user.display_name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span>
+                  <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-ink">{user.display_name}</p><p className="truncate text-xs text-ink-500">@{user.username} · {roleLabel(user.role, user.department)}</p><p className="truncate text-xs text-ink-400">{supervisor ? `Reports to ${supervisor.display_name}` : isManager ? "Workspace owner" : "Supervisor not assigned"}</p></div>
+                  <span className={user.active ? "text-xs font-medium text-fin-700" : "text-xs font-medium text-ink-400"}>{user.active ? "Active" : "Disabled"}</span>
+                  {canManageThisUser && <>
+                    <button type="button" onClick={() => startEditing(user)} className="rounded border border-line px-2.5 py-1.5 text-xs font-medium text-ink-600 hover:bg-ink-50">Edit access</button>
+                    <button type="button" onClick={() => toggleUser(user)} className="rounded border border-line px-2.5 py-1.5 text-xs font-medium text-ink-600 hover:bg-ink-50">{user.active ? "Disable" : "Enable"}</button>
+                  </>}
+                </div>
+              );
+            })}
             {!users.length && <p className="py-8 text-center text-sm text-ink-400">No accounts loaded yet.</p>}
           </div>
         </section>
       </div>
+
+      <Modal open={Boolean(editingUser)} onClose={() => setEditingUser(null)} title="Edit account access" description={editingUser ? `Set role and reporting line for ${editingUser.display_name}.` : undefined}>
+        {editingUser && <form onSubmit={updateAccess} className="space-y-4">
+          <AccessFields users={users} role={editRole} department={editDepartment} reportsToId={editReportsToId} viewerRole={profileRole} excludeId={editingUser.id} onRoleChange={setEditRole} onDepartmentChange={setEditDepartment} onReportsToChange={setEditReportsToId} />
+          <div className="flex justify-end gap-2 border-t border-line pt-4"><Button onClick={() => setEditingUser(null)}>Cancel</Button><Button type="submit" variant="primary" disabled={busy || !selectedEditSupervisor}>{busy ? "Saving…" : "Save access"}</Button></div>
+        </form>}
+      </Modal>
     </div>
   );
 }

@@ -19,7 +19,7 @@ import { useCRM } from "@/lib/store";
 import type { Client, Lead, Opportunity } from "@/lib/types";
 
 function Leads() {
-  const { data, actions } = useCRM();
+  const { data, actions, canEditRecord } = useCRM();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
   const [source, setSource] = useState("all");
@@ -176,23 +176,27 @@ function Leads() {
       <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === "new" ? "New lead" : (editing?.name ?? "Lead")} size="lg">
         {editing !== null && (
           <>
-            <LeadForm
-              initial={editing === "new" ? undefined : editing}
-              onCancel={() => setEditing(null)}
-              onSave={(lead, note) => {
-                actions.saveLead(lead, note);
-                setEditing(null);
-              }}
-              onDelete={editing === "new" ? undefined : () => setDeleting(editing)}
-            />
+            {editing !== "new" && !canEditRecord("leads", editing.id) ? (
+              <div className="text-sm text-ink-600">This lead belongs to another workspace and is read-only.</div>
+            ) : (
+              <LeadForm
+                initial={editing === "new" ? undefined : editing}
+                onCancel={() => setEditing(null)}
+                onSave={(lead, note) => {
+                  actions.saveLead(lead, note);
+                  setEditing(null);
+                }}
+                onDelete={editing === "new" ? undefined : () => setDeleting(editing)}
+              />
+            )}
             {editing !== "new" && (
               <div className="mt-6 space-y-4 border-t border-line pt-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-ink">Notes</h3>
-                  <Button size="sm" onClick={() => setDealFor(editing)}>
+                  {canEditRecord("leads", editing.id) && <Button size="sm" onClick={() => setDealFor(editing)}>
                     <Icon name="briefcase" className="h-3.5 w-3.5" />
                     Create deal from this lead
-                  </Button>
+                  </Button>}
                 </div>
                 <NotesPanel parentType="lead" parentId={editing.id} bare />
               </div>

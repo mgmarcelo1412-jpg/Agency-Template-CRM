@@ -1,5 +1,7 @@
 export type ID = string;
 export type ISODate = string;
+export type Department = "marketing" | "sales" | "finance";
+export type AccountRole = "super_admin" | "admin" | "department_head" | "employee";
 export type AvatarTone = "violet" | "blue" | "green" | "ochre" | "slate";
 export type Channel = "Paid Search" | "Paid Social" | "Email" | "Content & SEO" | "Events" | "Influencer" | "Display";
 export type CampaignStatus = "Planned" | "Active" | "Paused" | "Completed";

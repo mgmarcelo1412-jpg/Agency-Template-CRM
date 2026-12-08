@@ -94,7 +94,11 @@ export function NotesPanel({
   /** Render without the surrounding card (for use inside dialogs). */
   bare?: boolean;
 }) {
-  const { data, actions, userById } = useCRM();
+  const { data, actions, userById, canEditRecord } = useCRM();
+  const parentCollection: Record<NoteParent, keyof ReturnType<typeof useCRM>["data"]> = {
+    client: "clients", campaign: "campaigns", lead: "leads", opportunity: "opportunities", contact: "contacts", invoice: "invoices",
+  };
+  const canEditParent = canEditRecord(parentCollection[parentType], parentId);
   const [text, setText] = useState("");
   const notes = useMemo(
     () =>
@@ -113,16 +117,16 @@ export function NotesPanel({
 
   const body = (
     <>
-      <form onSubmit={submit} className="space-y-2">
+      {canEditParent && <form onSubmit={submit} className="space-y-2">
         <TextAreaField label="Add a note" value={text} onChange={(e) => setText(e.target.value)} placeholder="What happened, or what should the team know?" />
         <div className="flex justify-end">
           <Button type="submit" variant="primary" size="sm" disabled={!text.trim()}>
             Save note
           </Button>
         </div>
-      </form>
+      </form>}
       {notes.length === 0 ? (
-        <p className="mt-4 text-sm text-ink-500">No notes yet. Notes you add here also appear in the activity history.</p>
+        <p className="mt-4 text-sm text-ink-500">No notes yet.{canEditParent ? " Notes you add here also appear in the activity history." : ""}</p>
       ) : (
         <ul className="mt-4 space-y-4">
           {notes.map((note) => {
@@ -136,7 +140,7 @@ export function NotesPanel({
                   </p>
                   <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-ink">{note.body}</p>
                 </div>
-                <IconButton label="Delete note" icon="trash" onClick={() => actions.deleteNote(note.id)} />
+                {canEditRecord("notes", note.id) && <IconButton label="Delete note" icon="trash" onClick={() => actions.deleteNote(note.id)} />}
               </li>
             );
           })}
@@ -226,7 +230,8 @@ export function ActivityList({
 /* ----------------------------------------------------------------------- Tasks */
 
 export function TaskRow({ task, onEdit, showClient = true }: { task: Task; onEdit?: (task: Task) => void; showClient?: boolean }) {
-  const { actions, today, clientById, campaignById, opportunityById } = useCRM();
+  const { actions, today, clientById, campaignById, opportunityById, canEditRecord } = useCRM();
+  const editable = canEditRecord("tasks", task.id);
   const overdue = !task.done && task.dueDate < today;
   const client = task.clientId ? clientById.get(task.clientId) : undefined;
   const campaign = task.campaignId ? campaignById.get(task.campaignId) : undefined;
@@ -239,6 +244,7 @@ export function TaskRow({ task, onEdit, showClient = true }: { task: Task; onEdi
         id={checkId}
         type="checkbox"
         checked={task.done}
+        disabled={!editable}
         onChange={() => actions.toggleTask(task.id)}
         className="mt-1 h-4 w-4 shrink-0 rounded border-ink-300 accent-fin-600"
       />
@@ -269,7 +275,7 @@ export function TaskRow({ task, onEdit, showClient = true }: { task: Task; onEdi
         <span className="hidden text-xs text-ink-600 sm:inline">
           <Owner id={task.ownerId} />
         </span>
-        {onEdit && <IconButton label={`Edit task: ${task.title}`} icon="edit" onClick={() => onEdit(task)} />}
+        {onEdit && editable && <IconButton label={`Edit task: ${task.title}`} icon="edit" onClick={() => onEdit(task)} />}
       </div>
     </li>
   );
