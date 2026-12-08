@@ -121,6 +121,20 @@
   .brand-tagline > span { transition: opacity 200ms ease, transform 250ms ease; }
   .brand-logo:hover .brand-rocket,
   .brand-logo:focus-visible .brand-rocket { opacity: 1; transform: translateX(0) scale(1); }
+  .login-brand,
+  .login-brand *,
+  .login-brand *::before,
+  .login-brand *::after { animation: none !important; transition: none !important; }
+  .brand-logo.login-brand:hover .brand-bar,
+  .brand-logo.login-brand:focus-visible .brand-bar { transform: none; }
+  .login-brand .brand-icon .brand-bar:hover { background-image: none; }
+  .brand-logo.login-brand:hover .brand-name,
+  .brand-logo.login-brand:focus-visible .brand-name { background-image: linear-gradient(90deg, #1e1b4b 0%, #5a4ae3 45%, #0e6f56 100%); filter: none; }
+  .dark .brand-logo.login-brand:hover .brand-name,
+  .dark .brand-logo.login-brand:focus-visible .brand-name { background-image: linear-gradient(90deg, #c4b5fd 0%, #8b7cf6 45%, #6ee7b7 100%); }
+  .brand-logo.login-brand:hover .brand-tagline > span,
+  .brand-logo.login-brand:focus-visible .brand-tagline > span { opacity: 1; transform: none; }
+  .login-brand .brand-rocket { display: none; }
   .dark .brand-name { background-image: linear-gradient(90deg, #c4b5fd 0%, #8b7cf6 45%, #6ee7b7 100%); }
   .dark .brand-tagline { color: #a3a3a3; }
   @media (prefers-reduced-motion: reduce) {
