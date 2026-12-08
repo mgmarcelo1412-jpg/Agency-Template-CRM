@@ -24,7 +24,7 @@ function supervisorOptions(users: EmployeeAccount[], role: AccountRole, departme
   return users.filter((user) => {
     if (!user.active || user.id === excludeId) return false;
     if (role === "admin") return user.role === "super_admin";
-    if (role === "department_head") return user.role === "admin" || user.role === "super_admin";
+    if (role === "department_head") return user.role === "admin";
     return user.role === "department_head" && user.department === department;
   });
 }

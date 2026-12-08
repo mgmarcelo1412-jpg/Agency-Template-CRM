@@ -24,7 +24,7 @@ function invalidAssignment(role: AccountRole, department: Department | null, rep
   if (role === "admin") return reportsTo?.role === "super_admin" ? null : "Admins must report to a Super Admin.";
   if (!department) return "Choose a department for this account.";
   if (role === "department_head") {
-    return reportsTo && ["admin", "super_admin"].includes(reportsTo.role) ? null : "Department heads must report to an Admin or Super Admin.";
+    return reportsTo?.role === "admin" ? null : "Department heads must report to an Admin.";
   }
   if (reportsTo?.role !== "department_head" || reportsTo.department !== department) {
     return "Employees must report to a department head in the same department.";
