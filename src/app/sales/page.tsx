@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { OpportunityForm } from "@/components/features/forms";
 import { SalesNav } from "@/components/features/navs";
 import { CampaignLink, ClientLink, NotesPanel } from "@/components/features/shared";
@@ -10,7 +10,7 @@ import { Icon } from "@/components/ui/icons";
 import { ConfirmDialog, Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Badge, Button, Card, EmptyState, Owner, Stat } from "@/components/ui/primitives";
-import { COLORS, STAGES, STAGE_TONE } from "@/lib/constants";
+import { COLORS, STAGE_TONE } from "@/lib/constants";
 import { diffDays, formatShortDate } from "@/lib/dates";
 import { cn, money, moneyCompact, pct } from "@/lib/format";
 import { dashboardMetrics, openPipeline } from "@/lib/metrics";
@@ -18,7 +18,7 @@ import { useCRM } from "@/lib/store";
 import type { Client, Opportunity, Stage } from "@/lib/types";
 
 function OppCard({ opp, onOpen }: { opp: Opportunity; onOpen: (o: Opportunity) => void }) {
-  const { actions, today, contactById, canEditRecord } = useCRM();
+  const { actions, today, contactById, canEditRecord, pipelineStages } = useCRM();
   const editable = canEditRecord("opportunities", opp.id);
   const open = opp.stage !== "Won" && opp.stage !== "Lost";
   const days = diffDays(opp.expectedClose, today);
@@ -61,7 +61,7 @@ function OppCard({ opp, onOpen }: { opp: Opportunity; onOpen: (o: Opportunity) =
           onChange={(e) => actions.moveOpportunity(opp.id, e.target.value as Stage)}
           className="w-full rounded border border-line bg-ink-50/60 px-2 py-1 text-xs text-ink-700"
         >
-          {STAGES.map((s) => (
+          {pipelineStages.map((s) => (
             <option key={s} value={s}>
               Stage: {s}
             </option>
@@ -73,12 +73,18 @@ function OppCard({ opp, onOpen }: { opp: Opportunity; onOpen: (o: Opportunity) =
 }
 
 function Pipeline() {
-  const { data, today, actions, canEditRecord } = useCRM();
+  const { data, today, actions, canEditRecord, pipelineStages } = useCRM();
   const [q, setQ] = useState("");
   const [owner, setOwner] = useState("all");
   const [editing, setEditing] = useState<Opportunity | "new" | null>(null);
   const [deleting, setDeleting] = useState<Opportunity | null>(null);
   const [overStage, setOverStage] = useState<Stage | null>(null);
+
+  useEffect(() => {
+    const openCreate = () => setEditing("new");
+    window.addEventListener("northlight:create-deal", openCreate);
+    return () => window.removeEventListener("northlight:create-deal", openCreate);
+  }, []);
 
   const { clientById } = useCRM();
   const filtered = useMemo(() => {
@@ -92,7 +98,7 @@ function Pipeline() {
 
   const columns = useMemo(
     () =>
-      STAGES.map((stage) => {
+      pipelineStages.map((stage) => {
         const items = filtered.filter((o) => o.stage === stage);
         items.sort((a, b) =>
           stage === "Won" || stage === "Lost"
@@ -101,11 +107,14 @@ function Pipeline() {
         );
         return { stage, items, total: items.reduce((s, o) => s + o.value, 0) };
       }),
-    [filtered],
+    [filtered, pipelineStages],
   );
 
   const pipeline = useMemo(() => openPipeline(filtered), [filtered]);
   const metrics = useMemo(() => dashboardMetrics({ ...data, opportunities: filtered }, today, 90), [data, filtered, today]);
+  const noActivityDeals = useMemo(() => filtered
+    .filter((deal) => !["Won", "Lost"].includes(deal.stage) && !data.activities.some((activity) => activity.opportunityId === deal.id))
+    .slice(0, 5), [filtered, data.activities]);
   const filtersActive = q !== "" || owner !== "all";
 
   const handleSave = (opp: Opportunity, newClient?: Client) => {
@@ -167,6 +176,13 @@ function Pipeline() {
           </div>
         )}
       </div>
+
+      {noActivityDeals.length > 0 && <Card title="Deals needing a follow-up" description="Open deals with no recorded call, email, meeting, or note yet." className="mb-4">
+        <ul className="divide-y divide-line">{noActivityDeals.map((deal) => <li key={deal.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+          <div className="min-w-0"><button type="button" onClick={() => setEditing(deal)} className="block max-w-full truncate text-left text-sm font-medium text-ink hover:text-sales-700">{deal.name}</button><p className="mt-0.5 text-xs text-ink-500">{deal.stage} · <Owner id={deal.ownerId} /></p></div>
+          <span className="text-sm font-semibold tabular-nums text-ink">{money(deal.value)}</span>
+        </li>)}</ul>
+      </Card>}
 
       {data.opportunities.length === 0 ? (
         <Card>
@@ -270,4 +286,3 @@ export default function SalesPage() {
     </Hydrated>
   );
 }
-

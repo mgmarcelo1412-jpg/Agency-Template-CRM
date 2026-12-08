@@ -74,6 +74,15 @@ vercel --prod   # production deployment
 
 Add the Supabase environment variables in Vercel project settings before deploying the connected version. Without them, the app stays in local demo mode.
 
+### Flexible branch database updates
+
+For the CRM profile, workspace-settings, audit-log, and Finance privacy features on `Flexible`, apply these Supabase migrations in order using the Supabase SQL Editor:
+
+1. `supabase/migrations/202612080003_employee_profiles_and_audit.sql`
+2. `supabase/migrations/202612080004_secure_finance_records.sql`
+
+The Finance migration copies invoices, expenses, and client retainer amounts into an RLS-protected table, then clears those values from the general workspace JSON. The original values remain in the new Finance table. The Flexible app intentionally shows a setup message if the Finance privacy migration has not been applied, rather than loading the old unprotected Finance fields.
+
 ## Project structure
 
 ```

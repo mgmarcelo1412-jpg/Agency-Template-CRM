@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -23,15 +24,19 @@ import type {
   Opportunity,
   Project,
   TeamMember,
+  Stage,
 } from "./types";
 import { createActions, type CRMActions } from "./actions";
 import { STORAGE_KEY } from "./constants";
 import { todayISO } from "./dates";
 import { emptyData } from "./emptyData";
+import { ALL_DEPARTMENTS, createExampleData } from "./exampleData";
 import { removeSampleData } from "./removeSampleData";
 import { roleLabel } from "./access";
 import { isSupabaseConfigured } from "./supabase/config";
 import { createSupabaseBrowserClient } from "./supabase/client";
+import { STAGES } from "./constants";
+import { setCurrencyCode } from "./format";
 
 interface Lookups {
   userById: Map<ID, TeamMember>;
@@ -54,6 +59,11 @@ export interface CRMContextValue extends Lookups {
   profileDepartment: Department | null;
   reportsToId: ID | null;
   profileDisplayName: string | null;
+  pipelineStages: Stage[];
+  leadScoreThresholds: { hot: number; warm: number };
+  workspaceTemplates: string[];
+  showExamples: boolean;
+  setShowExamples: (show: boolean) => void;
   today: ISODate;
   currentUserId: ID;
   currentUser: TeamMember | undefined;
@@ -79,6 +89,45 @@ interface WorkspaceProfile {
 }
 
 interface WorkspaceRow { owner_id: ID; data: CRMData }
+interface FinanceWorkspaceRow { owner_id: ID; record_type: "invoice" | "expense" | "client"; record_id: ID; data: Record<string, any> }
+
+function addFinanceRecords(workspace: CRMData, ownerId: ID, records: FinanceWorkspaceRow[]): CRMData {
+  const own = records.filter((row) => row.owner_id === ownerId);
+  const nonFinance = stripFinanceData(workspace);
+  const invoices = own.filter((row) => row.record_type === "invoice").map((row) => row.data as CRMData["invoices"][number]);
+  const expenses = own.filter((row) => row.record_type === "expense").map((row) => row.data as CRMData["expenses"][number]);
+  const retainers = new Map(own.filter((row) => row.record_type === "client").map((row) => [row.record_id, Number(row.data.retainer)]));
+  return {
+    ...nonFinance,
+    invoices,
+    expenses,
+    clients: nonFinance.clients.map((client) => {
+      const retainer = retainers.get(client.id);
+      if (retainer === undefined || !Number.isFinite(retainer)) return client;
+      return { ...client, retainer };
+    }),
+  };
+}
+
+function stripFinanceData(workspace: CRMData): CRMData {
+  return {
+    ...workspace,
+    invoices: [],
+    expenses: [],
+    clients: workspace.clients.map(({ retainer: _retainer, ...client }) => client),
+  };
+}
+
+function financeRowsFor(ownerId: ID, workspace: CRMData, updatedBy: ID): Array<Omit<FinanceWorkspaceRow, "owner_id"> & { owner_id: ID; updated_by: ID }> {
+  const rows: Array<Omit<FinanceWorkspaceRow, "owner_id"> & { owner_id: ID; updated_by: ID }> = [
+    ...workspace.invoices.map((data) => ({ owner_id: ownerId, updated_by: updatedBy, record_type: "invoice" as const, record_id: data.id, data: data as unknown as Record<string, any> })),
+    ...workspace.expenses.map((data) => ({ owner_id: ownerId, updated_by: updatedBy, record_type: "expense" as const, record_id: data.id, data: data as unknown as Record<string, any> })),
+    ...workspace.clients.flatMap((client) => typeof client.retainer === "number"
+      ? [{ owner_id: ownerId, updated_by: updatedBy, record_type: "client" as const, record_id: client.id, data: { retainer: client.retainer } }]
+      : []),
+  ];
+  return rows;
+}
 
 const MERGE_COLLECTIONS = [
   "team", "clients", "contacts", "campaigns", "leads", "opportunities", "projects",
@@ -139,6 +188,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [profileDepartment, setProfileDepartment] = useState<Department | null>(null);
   const [reportsToId, setReportsToId] = useState<ID | null>(null);
   const [profileDisplayName, setProfileDisplayName] = useState<string | null>(null);
+  const [pipelineStages, setPipelineStages] = useState<Stage[]>(STAGES);
+  const [leadScoreThresholds, setLeadScoreThresholds] = useState({ hot: 70, warm: 40 });
+  const [workspaceTemplates, setWorkspaceTemplates] = useState<string[]>([]);
+  const [showExamples, setShowExamplesState] = useState(true);
+  const [examplesPreferenceReady, setExamplesPreferenceReady] = useState(false);
   const [today, setToday] = useState<ISODate>("2000-01-01");
   const [currentUserId, setCurrentUserId] = useState<ID>("");
 
@@ -152,7 +206,42 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const data = useMemo(() => mergeWorkspaces([ownData, ...reportedData]), [ownData, reportedData]);
+  const examplesStorageKey = `${STORAGE_KEY}:examples:${currentUserId || "local"}`;
+  useEffect(() => {
+    if (!hydrated) {
+      setExamplesPreferenceReady(false);
+      return;
+    }
+    try {
+      const saved = window.localStorage.getItem(examplesStorageKey);
+      setShowExamplesState(saved === null ? true : saved === "true");
+    } catch {
+      setShowExamplesState(true);
+    }
+    setExamplesPreferenceReady(true);
+  }, [examplesStorageKey, hydrated]);
+
+  const setShowExamples = useCallback((show: boolean) => {
+    setShowExamplesState(show);
+    setExamplesPreferenceReady(true);
+    try {
+      window.localStorage.setItem(examplesStorageKey, String(show));
+    } catch {
+      // The setting still applies for this session if browser storage is unavailable.
+    }
+  }, [examplesStorageKey]);
+
+  const examples = useMemo(
+    () => {
+      if (!examplesPreferenceReady || !showExamples) return emptyData();
+      const visibleDepartments = !profileRole || profileRole === "super_admin" || profileRole === "admin"
+        ? ALL_DEPARTMENTS
+        : profileDepartment ? [profileDepartment] : [];
+      return createExampleData(today, currentUserId, visibleDepartments);
+    },
+    [examplesPreferenceReady, showExamples, today, currentUserId, profileRole, profileDepartment],
+  );
+  const data = useMemo(() => mergeWorkspaces([ownData, ...reportedData, examples]), [ownData, reportedData, examples]);
   const canEditRecord = useMemo(() => {
     const ownIds = new Map<keyof CRMData, Set<ID>>();
     for (const collection of MERGE_COLLECTIONS) {
@@ -216,12 +305,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }
           return;
         }
-        const [{ data: records, error: dataError }, { data: profiles, error: profileError }] = await Promise.all([
+        const [{ data: records, error: dataError }, { data: profiles, error: profileError }, { data: financeRecords, error: financeError }] = await Promise.all([
           supabase.from("private_workspace_data").select("owner_id, data"),
           supabase.from("profiles").select("id, role, active, display_name, team_member_id, department, reports_to"),
+          supabase.from("finance_workspace_records").select("owner_id, record_type, record_id, data"),
         ]);
         if (dataError) throw dataError;
         if (profileError) throw profileError;
+        if (financeError) throw new Error("Finance privacy setup is not ready. Apply the secure finance migration before using this workspace.");
         if (cancelled) return;
         const profile = (profiles as WorkspaceProfile[] | null)?.find((candidate) => candidate.id === user.id);
         if (!profile || !profile.active || !["super_admin", "admin", "department_head", "employee"].includes(profile.role)) {
@@ -238,14 +329,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setProfileDepartment(profile.department);
         setReportsToId(profile.reports_to);
         setProfileDisplayName(profile.display_name);
+        const settingsResponse = await fetch("/api/workspace-settings", { cache: "no-store" }).catch(() => null);
+        if (settingsResponse?.ok) {
+          const settings = await settingsResponse.json();
+          if (Array.isArray(settings.pipelineStages) && settings.pipelineStages.length === STAGES.length) setPipelineStages(settings.pipelineStages as Stage[]);
+          const hot = Number(settings.scoringRules?.hotThreshold ?? 70);
+          const warm = Number(settings.scoringRules?.warmThreshold ?? 40);
+          if (Number.isFinite(hot) && Number.isFinite(warm) && warm < hot) setLeadScoreThresholds({ hot, warm });
+          if (Array.isArray(settings.templates)) setWorkspaceTemplates(settings.templates.filter((template: unknown): template is string => typeof template === "string"));
+          if (typeof settings.currency === "string") setCurrencyCode(settings.currency);
+        }
         const profilesById = new Map((profiles as WorkspaceProfile[] | null ?? []).map((item) => [item.id, item]));
         const workspaceByOwner = new Map((records as WorkspaceRow[] | null ?? []).map((row) => [row.owner_id, row.data]));
-        const ownWorkspace = normalizeAccountWorkspace(workspaceByOwner.get(user.id) ?? emptyData(), profile);
+        const financeRows = (financeRecords ?? []) as FinanceWorkspaceRow[];
+        const ownWorkspace = addFinanceRecords(normalizeAccountWorkspace(workspaceByOwner.get(user.id) ?? emptyData(), profile), user.id, financeRows);
         const reportWorkspaces = Array.from(workspaceByOwner.entries())
           .filter(([ownerId]) => ownerId !== user.id)
           .flatMap(([ownerId, workspace]) => {
             const ownerProfile = profilesById.get(ownerId);
-            return ownerProfile?.active ? [normalizeAccountWorkspace(workspace, ownerProfile)] : [];
+            return ownerProfile?.active ? [addFinanceRecords(normalizeAccountWorkspace(workspace, ownerProfile), ownerId, financeRows)] : [];
           });
         setOwnData(ownWorkspace);
         setReportedData(reportWorkspaces);
@@ -308,10 +410,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user || !profileRole || cancelled) return;
         const { error } = await supabase.from("private_workspace_data").upsert(
-          { owner_id: user.id, data: ownData, updated_by: user.id, updated_at: new Date().toISOString() },
+          { owner_id: user.id, data: stripFinanceData(ownData), updated_by: user.id, updated_at: new Date().toISOString() },
           { onConflict: "owner_id" },
         );
         if (error) throw error;
+        const desired = financeRowsFor(user.id, ownData, user.id);
+        if (desired.length) {
+          const { error: financeWriteError } = await supabase.from("finance_workspace_records").upsert(desired, { onConflict: "owner_id,record_type,record_id" });
+          if (financeWriteError) throw financeWriteError;
+        }
+        const { data: storedFinanceRows, error: financeReadError } = await supabase.from("finance_workspace_records").select("record_type, record_id").eq("owner_id", user.id);
+        if (financeReadError) throw financeReadError;
+        const desiredKeys = new Set(desired.map((row) => `${row.record_type}:${row.record_id}`));
+        for (const stored of storedFinanceRows ?? []) {
+          if (desiredKeys.has(`${stored.record_type}:${stored.record_id}`)) continue;
+          const { error: deleteError } = await supabase.from("finance_workspace_records").delete().eq("owner_id", user.id).eq("record_type", stored.record_type).eq("record_id", stored.record_id);
+          if (deleteError) throw deleteError;
+        }
         if (!cancelled) setStorageError(null);
       } catch (error) {
         if (!cancelled) setStorageError(error instanceof Error ? error.message : "Could not save to your private workspace.");
@@ -334,6 +449,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       profileDepartment,
       reportsToId,
       profileDisplayName,
+      pipelineStages,
+      leadScoreThresholds,
+      workspaceTemplates,
+      showExamples,
+      setShowExamples,
       today,
       currentUserId,
       currentUser: userById.get(currentUserId) ?? ownData.team[0],
@@ -349,7 +469,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       projectById: indexBy(data.projects),
       invoiceById: indexBy(data.invoices),
     };
-  }, [data, ownData, hydrated, storageError, profileRole, profileDepartment, reportsToId, profileDisplayName, today, currentUserId, canEditRecord, actions]);
+  }, [data, ownData, hydrated, storageError, profileRole, profileDepartment, reportsToId, profileDisplayName, pipelineStages, leadScoreThresholds, workspaceTemplates, showExamples, setShowExamples, today, currentUserId, canEditRecord, actions]);
 
   return <CRMContext.Provider value={value}>{children}</CRMContext.Provider>;
 }

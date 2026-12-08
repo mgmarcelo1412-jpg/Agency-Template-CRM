@@ -28,7 +28,7 @@ export function OwnerOptions() {
 
 export function ClientOptions({ noneLabel }: { noneLabel?: string }) {
   const { data } = useCRM();
-  const sorted = useMemo(() => [...data.clients].sort((a, b) => a.name.localeCompare(b.name)), [data.clients]);
+  const sorted = useMemo(() => data.clients.filter((client) => !client.isExample).sort((a, b) => a.name.localeCompare(b.name)), [data.clients]);
   return (
     <>
       {noneLabel !== undefined && <option value="">{noneLabel}</option>}
@@ -43,7 +43,7 @@ export function ClientOptions({ noneLabel }: { noneLabel?: string }) {
 
 export function CampaignOptions({ noneLabel }: { noneLabel?: string }) {
   const { data } = useCRM();
-  const sorted = useMemo(() => [...data.campaigns].sort((a, b) => a.name.localeCompare(b.name)), [data.campaigns]);
+  const sorted = useMemo(() => data.campaigns.filter((campaign) => !campaign.isExample).sort((a, b) => a.name.localeCompare(b.name)), [data.campaigns]);
   return (
     <>
       {noneLabel !== undefined && <option value="">{noneLabel}</option>}

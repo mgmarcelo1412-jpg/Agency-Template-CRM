@@ -7,10 +7,11 @@ import { AGENCY_NAME } from "@/lib/constants";
 import { cn } from "@/lib/format";
 import { useCRM } from "@/lib/store";
 import { Icon, type IconName } from "@/components/ui/icons";
-import { Button, IconButton } from "@/components/ui/primitives";
+import { IconButton } from "@/components/ui/primitives";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { canAccessPath } from "@/lib/access";
+import { canAccessPath, roleLabel } from "@/lib/access";
+import { CommandPalette } from "@/components/shell/CommandPalette";
 
 type Dept = "marketing" | "sales" | "finance" | "clients" | "none";
 
@@ -42,7 +43,9 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
     items: [
       { href: "/clients", label: "Clients", icon: "users", dept: "clients" },
       { href: "/reports", label: "Reports", icon: "chart", dept: "none" },
+      { href: "/approvals", label: "Approvals", icon: "tasks", dept: "none" },
       { href: "/team", label: "Team access", icon: "users", dept: "none" },
+      { href: "/settings", label: "Settings", icon: "settings", dept: "none" },
     ],
   },
 ];
@@ -98,21 +101,51 @@ function Brand() {
   );
 }
 
-type Theme = "light" | "dark";
+type ThemeMode = "light" | "dark" | "system";
 
-function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathname: string; onNavigate?: () => void; theme: Theme; onToggleTheme: () => void }) {
+function SidebarContent({ pathname, onNavigate, themeMode, onSetTheme }: { pathname: string; onNavigate?: () => void; themeMode: ThemeMode; onSetTheme: (mode: ThemeMode) => void }) {
   const { currentUser, profileDisplayName, storageError, profileRole, profileDepartment } = useCRM();
   const router = useRouter();
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement>(null);
+  const displayName = profileDisplayName ?? currentUser?.name ?? "Employee";
+  const currentRoleLabel = profileRole ? roleLabel(profileRole, profileDepartment) : currentUser?.role;
+  const initials = displayName.trim().split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase() || "U";
   const signOut = async () => {
+    setAccountMenuOpen(false);
     if (isSupabaseConfigured) await createSupabaseBrowserClient().auth.signOut();
     router.replace("/login");
     router.refresh();
   };
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
+  useEffect(() => {
+    setAccountMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!accountMenuRef.current?.contains(event.target as Node)) setAccountMenuOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setAccountMenuOpen(false);
+        accountTriggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [accountMenuOpen]);
+
   return (
-    <div className="flex h-full flex-col">
-      <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-4 pt-5 lg:pt-7">
+    <div className="flex h-full min-h-0 flex-col">
+      <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 pt-5 lg:pt-7">
         {NAV.map((section) => {
           const items = section.items.filter((item) =>
             !isSupabaseConfigured || (profileRole ? canAccessPath(profileRole, profileDepartment, item.href) : item.href === "/"),
@@ -149,21 +182,58 @@ function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathna
           );
         })}
       </nav>
-      <div className="space-y-3 border-t border-line px-4 py-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <span className="block text-xs text-ink-400">Signed in as</span>
-            <strong className="block truncate text-sm font-medium text-ink">{profileDisplayName ?? currentUser?.name ?? "Employee"}</strong>
-          </div>
-          <Button size="sm" variant="ghost" onClick={signOut}>Sign out</Button>
+      <div className="shrink-0 border-t border-line p-3">
+        <div className="relative" ref={accountMenuRef}>
+          {accountMenuOpen && (
+            <div role="dialog" aria-label="Account options" className="absolute bottom-full left-0 z-50 mb-2 max-h-[min(70dvh,28rem)] w-full overflow-y-auto rounded-xl border border-line bg-white p-3 shadow-xl dark:bg-ink-900">
+              <p className="px-1 pb-2 text-xs font-semibold uppercase tracking-wide text-ink-400">Appearance</p>
+              <div role="group" aria-label="Choose appearance" className="grid grid-cols-3 gap-1 rounded-lg bg-ink-50 p-1 dark:bg-ink-800">
+                {([
+                  { mode: "light", label: "Light", icon: "sun" },
+                  { mode: "dark", label: "Dark", icon: "moon" },
+                  { mode: "system", label: "System", icon: "monitor" },
+                ] as const).map((option) => (
+                  <button
+                    key={option.mode}
+                    type="button"
+                    aria-pressed={themeMode === option.mode}
+                    onClick={() => onSetTheme(option.mode)}
+                    className={cn(
+                      "flex min-w-0 flex-col items-center gap-1 rounded-md px-1 py-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500",
+                      themeMode === option.mode ? "bg-white text-ink shadow-sm dark:bg-ink-700 dark:text-white" : "text-ink-500 hover:text-ink dark:text-ink-300",
+                    )}
+                  >
+                    <Icon name={option.icon} className="h-4 w-4" />
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-3 border-t border-line pt-2">
+                <button type="button" onClick={signOut} className="flex w-full items-center rounded-md px-2 py-2 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:hover:bg-red-950/30">
+                  Sign out
+                </button>
+              </div>
+              <p className="mt-2 px-1 text-xs leading-snug text-ink-400">
+                {storageError ? "Database connection issue: " + storageError : isSupabaseConfigured ? "Your private workspace is saved to Supabase." : AGENCY_NAME + " workspace is saved in this browser."}
+              </p>
+            </div>
+          )}
+          <button
+            ref={accountTriggerRef}
+            type="button"
+            aria-expanded={accountMenuOpen}
+            aria-haspopup="dialog"
+            onClick={() => setAccountMenuOpen((open) => !open)}
+            className="flex w-full items-center gap-3 rounded-xl border border-transparent px-2 py-2 text-left transition-colors hover:border-line hover:bg-ink-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:hover:bg-ink-800"
+          >
+            <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-100 text-xs font-semibold text-violet-700 dark:bg-violet-900/50 dark:text-violet-200">{initials}</span>
+            <span className="min-w-0 flex-1">
+              <strong className="block truncate text-sm font-semibold text-ink">{displayName}</strong>
+              {currentRoleLabel && <span className="block truncate text-xs text-ink-400">{currentRoleLabel}</span>}
+            </span>
+            <Icon name="chevronDown" className={cn("h-4 w-4 shrink-0 text-ink-400 transition-transform", accountMenuOpen && "rotate-180")} />
+          </button>
         </div>
-        <Button size="sm" variant="ghost" className="w-full justify-start" onClick={onToggleTheme} aria-pressed={theme === "dark"}>
-          <Icon name={theme === "dark" ? "sun" : "moon"} className="h-3.5 w-3.5" />
-          {theme === "dark" ? "Use light mode" : "Use dark mode"}
-        </Button>
-        <p className="text-xs leading-snug text-ink-400">
-          {storageError ? "Database connection issue: " + storageError : isSupabaseConfigured ? "Your private workspace is saved to Supabase." : AGENCY_NAME + " workspace is saved in this browser."}
-        </p>
       </div>
     </div>
   );
@@ -172,10 +242,10 @@ function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathna
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { hydrated, profileRole, profileDepartment } = useCRM();
+  const { hydrated, profileRole, profileDepartment, storageError } = useCRM();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [theme, setTheme] = useState<Theme>("light");
+  const [themeMode, setThemeMode] = useState<ThemeMode>("system");
   const closeRef = useRef<HTMLButtonElement>(null);
 
   // Close the mobile menu whenever the page changes.
@@ -195,31 +265,34 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [hydrated, pathname, profileRole, profileDepartment, router]);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem("northlight-crm:theme") as Theme | null;
-    const initial = saved === "dark" || saved === "light" ? saved : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-    setTheme(initial);
-    document.documentElement.classList.toggle("dark", initial === "dark");
+    const saved = window.localStorage.getItem("northlight-crm:theme");
+    if (saved === "light" || saved === "dark" || saved === "system") setThemeMode(saved);
   }, []);
 
   useEffect(() => {
     const syncThemePreference = (event: Event) => {
-      const mode = (event as CustomEvent<Theme>).detail;
-      if (mode !== "light" && mode !== "dark") return;
-      setTheme(mode);
-      window.localStorage.setItem("northlight-crm:theme", mode);
-      document.documentElement.classList.toggle("dark", mode === "dark");
+      const mode = (event as CustomEvent<ThemeMode>).detail;
+      if (mode === "light" || mode === "dark" || mode === "system") setThemeMode(mode);
     };
     window.addEventListener("northlight-theme-change", syncThemePreference);
     return () => window.removeEventListener("northlight-theme-change", syncThemePreference);
   }, []);
 
-  const toggleTheme = () => {
-    setTheme((current) => {
-      const next = current === "dark" ? "light" : "dark";
-      window.localStorage.setItem("northlight-crm:theme", next);
-      document.documentElement.classList.toggle("dark", next === "dark");
-      return next;
-    });
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const applyTheme = () => {
+      const isDark = themeMode === "dark" || (themeMode === "system" && media.matches);
+      document.documentElement.classList.toggle("dark", isDark);
+    };
+    applyTheme();
+    if (themeMode !== "system") return;
+    media.addEventListener("change", applyTheme);
+    return () => media.removeEventListener("change", applyTheme);
+  }, [themeMode]);
+
+  const setThemePreference = (mode: ThemeMode) => {
+    setThemeMode(mode);
+    window.localStorage.setItem("northlight-crm:theme", mode);
   };
 
   const toggleSidebar = () => {
@@ -248,13 +321,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (pathname === "/login" || pathname === "/setup-admin") return <>{children}</>;
 
   if (isSupabaseConfigured && (!hydrated || !profileRole || (pathname === "/team" && profileRole !== "admin" && profileRole !== "super_admin"))) {
+    if (hydrated && storageError && !profileRole) return <main className="grid min-h-screen place-items-center bg-ink-50 px-4"><section role="alert" className="max-w-lg rounded-xl border border-amber-200 bg-white p-6 shadow-sm"><h1 className="text-lg font-semibold text-ink">Workspace setup required</h1><p className="mt-2 text-sm text-ink-600">{storageError}</p></section></main>;
     return <div role="status" aria-live="polite" className="grid min-h-screen place-items-center bg-ink-50 text-sm text-ink-500">Loading secure workspace…</div>;
   }
 
   return (
+    <>
+      <CommandPalette />
     <div className={cn("min-h-screen transition-[padding] duration-200", sidebarOpen ? "lg:pl-64" : "lg:pl-0")}>
       <aside id="desktop-sidebar" className={cn("fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-line bg-white lg:block", !sidebarOpen && "lg:hidden")}>
-        <SidebarContent pathname={pathname} theme={theme} onToggleTheme={toggleTheme} />
+        <SidebarContent pathname={pathname} themeMode={themeMode} onSetTheme={setThemePreference} />
       </aside>
 
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-white px-4 py-2.5 sm:px-6 lg:px-8">
@@ -287,9 +363,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             role="dialog"
             aria-modal="true"
             aria-label="Menu"
-            className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-white shadow-xl"
+            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl"
           >
-            <div className="flex h-12 items-center justify-end border-b border-line px-3">
+            <div className="flex h-12 shrink-0 items-center justify-end border-b border-line px-3">
               <button
                 ref={closeRef}
                 type="button"
@@ -300,7 +376,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Icon name="close" className="h-4 w-4" />
               </button>
             </div>
-            <SidebarContent pathname={pathname} onNavigate={() => setDrawerOpen(false)} theme={theme} onToggleTheme={toggleTheme} />
+            <div className="min-h-0 flex-1">
+              <SidebarContent pathname={pathname} onNavigate={() => setDrawerOpen(false)} themeMode={themeMode} onSetTheme={setThemePreference} />
+            </div>
           </div>
         </div>
       )}
@@ -309,5 +387,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </main>
     </div>
+    </>
   );
 }

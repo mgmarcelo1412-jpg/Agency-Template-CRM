@@ -53,6 +53,9 @@ export default function LoginPage() {
         password,
       });
       if (authError) throw authError;
+      // The timestamp is best effort so a missing optional profile migration
+      // never prevents an otherwise valid sign-in.
+      await fetch("/api/auth/last-login", { method: "POST" }).catch(() => undefined);
       router.replace("/");
       router.refresh();
     } catch (cause) {
