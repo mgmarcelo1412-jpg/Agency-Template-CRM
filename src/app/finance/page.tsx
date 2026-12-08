@@ -39,7 +39,7 @@ function FinanceOverview() {
     <>
       <PageHeader
         title="Finance"
-        description="Invoices, expenses and cash flow. These are demo records: no payments are processed and nothing is filed."
+        description="Invoices, expenses and cash flow for your workspace. Payments are not processed from this page."
         actions={
           <>
             <Button onClick={() => setDialog("expense")}>

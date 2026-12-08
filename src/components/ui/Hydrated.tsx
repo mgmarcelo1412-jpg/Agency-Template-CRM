@@ -18,7 +18,7 @@ function PageSkeleton() {
   );
 }
 
-/** Shows a loading skeleton until the saved (or demo) data has been read from the browser. */
+/** Shows a loading skeleton until the signed-in workspace has been read. */
 export function Hydrated({ children }: { children: ReactNode }) {
   const { hydrated } = useCRM();
   if (!hydrated) return <PageSkeleton />;

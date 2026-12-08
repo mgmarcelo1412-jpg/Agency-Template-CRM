@@ -38,7 +38,7 @@ export interface ActivityInput {
 }
 
 export interface ActionOptions {
-  /** Used by the live demo simulator without changing the selected user. */
+  /** Attribute an action to a specific workspace member when needed. */
   actorId?: ID;
 }
 

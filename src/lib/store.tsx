@@ -25,7 +25,8 @@ import type {
 import { createActions, type CRMActions } from "./actions";
 import { STORAGE_KEY } from "./constants";
 import { todayISO } from "./dates";
-import { buildSeed, emptyData } from "./seed";
+import { emptyData } from "./emptyData";
+import { removeSampleData } from "./removeSampleData";
 import { isSupabaseConfigured } from "./supabase/config";
 import { createSupabaseBrowserClient } from "./supabase/client";
 
@@ -42,16 +43,16 @@ interface Lookups {
 
 export interface CRMContextValue extends Lookups {
   data: CRMData;
-  /** False until the browser's saved data (or the demo data) has been loaded. */
+  /** False until the signed-in user's saved workspace has been loaded. */
   hydrated: boolean;
   storageError: string | null;
   profileRole: "admin" | "employee" | null;
+  profileDisplayName: string | null;
   today: ISODate;
   currentUserId: ID;
   currentUser: TeamMember | undefined;
   setCurrentUserId: (id: ID) => void;
   actions: CRMActions;
-  resetDemo: () => void;
 }
 
 interface Persisted {
@@ -71,6 +72,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [profileRole, setProfileRole] = useState<"admin" | "employee" | null>(null);
+  const [profileDisplayName, setProfileDisplayName] = useState<string | null>(null);
   const [today, setToday] = useState<ISODate>("2000-01-01");
   const [currentUserId, setCurrentUserId] = useState<ID>("u_maya");
 
@@ -102,12 +104,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const useLocal = () => {
       const saved = loadLocal();
       if (saved && saved.version === 1 && saved.data && Array.isArray(saved.data.clients)) {
-        setData({ ...emptyData(), ...saved.data });
+        setData(removeSampleData({ ...emptyData(), ...saved.data }));
         if (saved.currentUserId) setCurrentUserId(saved.currentUserId);
       } else {
-        setData(buildSeed(t));
+        setData(emptyData());
       }
       setProfileRole(null);
+      setProfileDisplayName(null);
       setHydrated(true);
     };
 
@@ -124,8 +127,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         loadedUserId = userId;
         if (!user) {
           if (!cancelled) {
-            setData(buildSeed(t));
+            setData(emptyData());
             setProfileRole(null);
+            setProfileDisplayName(null);
+            setStorageError(null);
             setHydrated(true);
           }
           return;
@@ -140,31 +145,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!profile || !profile.active || !["admin", "employee"].includes(profile.role)) {
           setData(emptyData());
           setProfileRole(null);
+          setProfileDisplayName(null);
           setHydrated(true);
           return;
         }
         setProfileRole(profile.role);
-        if (record?.data && Array.isArray(record.data.clients)) {
-          setData({ ...emptyData(), ...record.data });
-        } else {
-          const initials = profile.display_name.trim().split(/\s+/).map((part: string) => part[0]).slice(0, 2).join("").toUpperCase() || "U";
-          const initial = emptyData();
-          initial.team = [{
-            id: profile.team_member_id || user.id,
+        setProfileDisplayName(profile.display_name);
+        const workspace = record?.data && Array.isArray(record.data.clients)
+          ? removeSampleData({ ...emptyData(), ...record.data })
+          : emptyData();
+        const memberId = profile.team_member_id || user.id;
+        const initials = profile.display_name.trim().split(/\s+/).map((part: string) => part[0]).slice(0, 2).join("").toUpperCase() || "U";
+        workspace.team = [
+          ...workspace.team.filter((member) => member.id !== memberId),
+          {
+            id: memberId,
             name: profile.display_name,
             role: profile.role === "admin" ? "Workspace Admin" : "Employee",
             initials,
             tone: "violet",
-          }];
-          setData(initial);
-        }
-        if (profile?.team_member_id) setCurrentUserId(profile.team_member_id);
+          },
+        ];
+        setData(workspace);
+        setCurrentUserId(memberId);
+        setStorageError(null);
         setHydrated(true);
       } catch (error) {
         if (cancelled) return;
         setStorageError(error instanceof Error ? error.message : "Could not read your private workspace.");
         setData(emptyData());
         setProfileRole(null);
+        setProfileDisplayName(null);
         setHydrated(true);
       }
     }
@@ -175,6 +186,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (nextUserId !== loadedUserId) {
         setHydrated(false);
         setProfileRole(null);
+        setProfileDisplayName(null);
       }
       window.setTimeout(() => { void loadWorkspace(); }, 0);
     }).data.subscription;
@@ -231,17 +243,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       hydrated,
       storageError,
       profileRole,
+      profileDisplayName,
       today,
       currentUserId,
       currentUser: userById.get(currentUserId) ?? data.team[0],
       setCurrentUserId,
       actions,
-      resetDemo: () => {
-        const t = todayISO();
-        setToday(t);
-        setData(buildSeed(t));
-        if (typeof window !== "undefined") window.dispatchEvent(new Event("northlight-crm:reset"));
-      },
       userById,
       clientById: indexBy(data.clients),
       contactById: indexBy(data.contacts),
@@ -251,7 +258,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       projectById: indexBy(data.projects),
       invoiceById: indexBy(data.invoices),
     };
-  }, [data, hydrated, storageError, profileRole, today, currentUserId, actions]);
+  }, [data, hydrated, storageError, profileRole, profileDisplayName, today, currentUserId, actions]);
 
   return <CRMContext.Provider value={value}>{children}</CRMContext.Provider>;
 }

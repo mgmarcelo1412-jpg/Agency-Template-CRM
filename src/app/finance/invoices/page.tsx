@@ -66,7 +66,7 @@ function Invoices() {
     <>
       <PageHeader
         title="Finance"
-        description="Invoices you have raised for clients. Demo records only: no payment details are collected."
+        description="Track client invoices. Payment details are not collected by this workspace."
         actions={
           <Button variant="primary" onClick={() => setEditing("new")}>
             <Icon name="plus" className="h-4 w-4" />

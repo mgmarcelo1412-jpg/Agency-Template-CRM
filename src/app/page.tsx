@@ -104,7 +104,7 @@ function filterDashboardItems<T extends Record<string, unknown>>(items: T[], lab
 }
 
 function Dashboard() {
-  const { data, today, currentUser } = useCRM();
+  const { data, today, currentUser, profileDisplayName } = useCRM();
   const [activeFilter, setActiveFilter] = useState<string | null>(null);
   const m = useMemo(() => dashboardMetrics(data, today, 90), [data, today]);
   const months = useMemo(() => monthlyFinance(data, today, 6), [data, today]);
@@ -122,7 +122,7 @@ function Dashboard() {
     <>
       <PageHeader
         title="Agency Overview"
-        description={`${greeting()}, ${firstName(currentUser?.name ?? "there")}. It's ${formatLongDate(today)}.`}
+        description={`${greeting()}, ${firstName(profileDisplayName ?? currentUser?.name ?? "there")}. It's ${formatLongDate(today)}.`}
       />
 
       <div className="space-y-3">

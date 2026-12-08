@@ -32,9 +32,8 @@ export async function POST(request: Request) {
   const username = String(body?.username || "").trim().toLowerCase();
   const displayName = String(body?.displayName || "").trim();
   const password = String(body?.password || "");
-  const teamMemberId = String(body?.teamMemberId || "");
-  if (!validUsername.test(username) || !displayName || password.length < 12 || !teamMemberId) {
-    return NextResponse.json({ error: "Enter a username, name, team member, and password with at least 12 characters." }, { status: 400 });
+  if (!validUsername.test(username) || !displayName || password.length < 12) {
+    return NextResponse.json({ error: "Enter a username, name, and password with at least 12 characters." }, { status: 400 });
   }
 
   const admin = createSupabaseAdminClient();
@@ -52,7 +51,7 @@ export async function POST(request: Request) {
     display_name: displayName,
     role: "employee",
     active: true,
-    team_member_id: teamMemberId,
+    team_member_id: created.user.id,
   });
   if (profileError) {
     await admin.auth.admin.deleteUser(created.user.id);

@@ -7,9 +7,7 @@ import { AGENCY_NAME } from "@/lib/constants";
 import { cn } from "@/lib/format";
 import { useCRM } from "@/lib/store";
 import { Icon, type IconName } from "@/components/ui/icons";
-import { ConfirmDialog } from "@/components/ui/Modal";
 import { Button, IconButton } from "@/components/ui/primitives";
-import { useLiveSimulator } from "@/lib/live/LiveSimulatorProvider";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -102,9 +100,7 @@ function Brand() {
 type Theme = "light" | "dark";
 
 function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathname: string; onNavigate?: () => void; theme: Theme; onToggleTheme: () => void }) {
-  const { currentUser, resetDemo, storageError, profileRole } = useCRM();
-  const { enabled: liveDemoEnabled, setEnabled: setLiveDemoEnabled } = useLiveSimulator();
-  const [confirmReset, setConfirmReset] = useState(false);
+  const { currentUser, profileDisplayName, storageError, profileRole } = useCRM();
   const router = useRouter();
   const signOut = async () => {
     if (isSupabaseConfigured) await createSupabaseBrowserClient().auth.signOut();
@@ -154,46 +150,18 @@ function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathna
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <span className="block text-xs text-ink-400">Signed in as</span>
-            <strong className="block truncate text-sm font-medium text-ink">{currentUser?.name ?? "Employee"}</strong>
+            <strong className="block truncate text-sm font-medium text-ink">{profileDisplayName ?? currentUser?.name ?? "Employee"}</strong>
           </div>
           <Button size="sm" variant="ghost" onClick={signOut}>Sign out</Button>
         </div>
-        <Button size="sm" className="w-full" onClick={() => setConfirmReset(true)}>
-          <Icon name="reset" className="h-3.5 w-3.5" />
-          Reset demo data
-        </Button>
         <Button size="sm" variant="ghost" className="w-full justify-start" onClick={onToggleTheme} aria-pressed={theme === "dark"}>
           <Icon name={theme === "dark" ? "sun" : "moon"} className="h-3.5 w-3.5" />
           {theme === "dark" ? "Use light mode" : "Use dark mode"}
         </Button>
-        <button
-          type="button"
-          onClick={() => setLiveDemoEnabled(!liveDemoEnabled)}
-          aria-pressed={liveDemoEnabled}
-          className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs font-medium text-ink-600 transition-colors hover:bg-ink-50 focus-visible:outline-2"
-        >
-          <span className="inline-flex items-center gap-2">
-            <span className={cn("h-2 w-2 rounded-full", liveDemoEnabled ? "bg-fin-500" : "bg-ink-300")} aria-hidden="true" />
-            Live demo: {liveDemoEnabled ? "On" : "Off"}
-          </span>
-          <span className="text-ink-400">{liveDemoEnabled ? "Pause" : "Resume"}</span>
-        </button>
         <p className="text-xs leading-snug text-ink-400">
-          {storageError ? "Database connection issue: " + storageError : isSupabaseConfigured ? "Your private workspace is saved to Supabase." : AGENCY_NAME + " demo data is saved in this browser."}
+          {storageError ? "Database connection issue: " + storageError : isSupabaseConfigured ? "Your private workspace is saved to Supabase." : AGENCY_NAME + " workspace is saved in this browser."}
         </p>
       </div>
-      <ConfirmDialog
-        open={confirmReset}
-        title="Reset demo data?"
-        message="This replaces everything in the workspace with the original sample data. Changes you made will be lost."
-        confirmLabel="Reset"
-        onCancel={() => setConfirmReset(false)}
-        onConfirm={() => {
-          resetDemo();
-          setConfirmReset(false);
-          onNavigate?.();
-        }}
-      />
     </div>
   );
 }

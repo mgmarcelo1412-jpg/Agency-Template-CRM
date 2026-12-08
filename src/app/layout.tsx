@@ -3,11 +3,10 @@ import type { ReactNode } from "react";
 import "./globals.css";
 import { StoreProvider } from "@/lib/store";
 import { AppShell } from "@/components/shell/AppShell";
-import { LiveSimulatorProvider } from "@/lib/live/LiveSimulatorProvider";
 
 export const metadata: Metadata = {
   title: { default: "Northlight Agency CRM", template: "%s · Northlight CRM" },
-  description: "Marketing, sales and finance for a small agency, in one workspace. Demo data only.",
+  description: "Marketing, sales and finance for a small agency, in one workspace.",
 };
 
 export const viewport: Viewport = {
@@ -27,9 +26,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           Skip to content
         </a>
         <StoreProvider>
-          <LiveSimulatorProvider>
-            <AppShell>{children}</AppShell>
-          </LiveSimulatorProvider>
+          <AppShell>{children}</AppShell>
         </StoreProvider>
       </body>
     </html>

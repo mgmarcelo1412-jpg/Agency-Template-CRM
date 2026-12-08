@@ -35,7 +35,7 @@ export async function POST(request: Request) {
     username,
     display_name: name,
     role: "admin",
-    team_member_id: "u_maya",
+    team_member_id: created.user.id,
   });
   if (profileError) {
     await admin.auth.admin.deleteUser(created.user.id);

@@ -449,7 +449,7 @@ export function InvoiceForm({
   return (
     <form onSubmit={submit} noValidate>
       <p className="mb-4 rounded-md bg-ink-50 px-3 py-2 text-xs text-ink-600">
-        Invoices here are demo records for tracking. Nothing is sent, charged or filed, and no payment details are collected.
+        Invoice records are tracked here. Nothing is sent, charged or filed, and no payment details are collected.
       </p>
       <div className={GRID}>
         <SelectField label="Client" required error={errors.clientId} {...bind("clientId")}>
