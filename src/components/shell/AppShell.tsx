@@ -270,6 +270,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    const syncThemePreference = (event: Event) => {
+      const mode = (event as CustomEvent<ThemeMode>).detail;
+      if (mode === "light" || mode === "dark" || mode === "system") setThemeMode(mode);
+    };
+    window.addEventListener("northlight-theme-change", syncThemePreference);
+    return () => window.removeEventListener("northlight-theme-change", syncThemePreference);
+  }, []);
+
+  useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const applyTheme = () => {
       const isDark = themeMode === "dark" || (themeMode === "system" && media.matches);
