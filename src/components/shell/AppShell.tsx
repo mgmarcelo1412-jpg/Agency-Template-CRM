@@ -10,7 +10,7 @@ import { Icon, type IconName } from "@/components/ui/icons";
 import { Button, IconButton } from "@/components/ui/primitives";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { canAccessPath } from "@/lib/access";
+import { canAccessPath, roleLabel } from "@/lib/access";
 
 type Dept = "marketing" | "sales" | "finance" | "clients" | "none";
 
@@ -103,6 +103,7 @@ type Theme = "light" | "dark";
 function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathname: string; onNavigate?: () => void; theme: Theme; onToggleTheme: () => void }) {
   const { currentUser, profileDisplayName, storageError, profileRole, profileDepartment } = useCRM();
   const router = useRouter();
+  const currentRoleLabel = profileRole ? roleLabel(profileRole, profileDepartment) : currentUser?.role;
   const signOut = async () => {
     if (isSupabaseConfigured) await createSupabaseBrowserClient().auth.signOut();
     router.replace("/login");
@@ -154,6 +155,7 @@ function SidebarContent({ pathname, onNavigate, theme, onToggleTheme }: { pathna
           <div className="min-w-0">
             <span className="block text-xs text-ink-400">Signed in as</span>
             <strong className="block truncate text-sm font-medium text-ink">{profileDisplayName ?? currentUser?.name ?? "Employee"}</strong>
+            {currentRoleLabel && <span className="block truncate text-xs text-ink-400">{currentRoleLabel}</span>}
           </div>
           <Button size="sm" variant="ghost" onClick={signOut}>Sign out</Button>
         </div>
