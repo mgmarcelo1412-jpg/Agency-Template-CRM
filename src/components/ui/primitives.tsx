@@ -254,5 +254,3 @@ export function Stat({ label, value, sub, valueClassName }: { label: string; val
 export function VisuallyHidden({ children }: { children: ReactNode }) {
   return <span className="sr-only">{children}</span>;
 }
-
-\n

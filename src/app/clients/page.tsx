@@ -149,7 +149,3 @@ export default function ClientsPage() {
     </Hydrated>
   );
 }
-
-
-
-\n

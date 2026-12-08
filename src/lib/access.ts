@@ -18,5 +18,3 @@ export function roleLabel(role: AccountRole, department: Department | null): str
   if (role === "employee") return `${department ? department[0].toUpperCase() + department.slice(1) : "Unassigned"} Employee`;
   return role === "super_admin" ? "Super Admin" : "Admin";
 }
-
-\n

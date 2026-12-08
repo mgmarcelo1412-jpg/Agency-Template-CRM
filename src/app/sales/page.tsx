@@ -286,7 +286,3 @@ export default function SalesPage() {
     </Hydrated>
   );
 }
-
-
-
-\n
