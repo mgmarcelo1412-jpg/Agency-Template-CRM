@@ -44,6 +44,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
       { href: "/clients", label: "Clients", icon: "users", dept: "clients" },
       { href: "/reports", label: "Reports", icon: "chart", dept: "none" },
       { href: "/approvals", label: "Approvals", icon: "tasks", dept: "none" },
+      { href: "/chat", label: "Department chat", icon: "message", dept: "none" },
       { href: "/team", label: "Team access", icon: "users", dept: "none" },
       { href: "/settings", label: "Settings", icon: "settings", dept: "none" },
     ],
